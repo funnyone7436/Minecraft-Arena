@@ -1,0 +1,2709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft Arena: Ultimate Edition</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Courier New', Courier, monospace; user-select: none; background: #000; }
+        
+        #crosshair {
+            position: absolute; top: 50%; left: 50%; width: 20px; height: 20px;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><path d="M9 0h2v9h9v2h-9v9H9v-9H0V9h9z" fill="white" stroke="black" stroke-width="0.5"/></svg>');
+            transform: translate(-50%, -50%); pointer-events: none; z-index: 10;
+        }
+
+        #ui-layer {
+            position: absolute; bottom: 20px; left: 20px; width: auto;
+            display: flex; flex-direction: column; align-items: flex-start;
+            color: white; text-shadow: 2px 2px 0 #000; pointer-events: none;
+        }
+
+        #top-hud {
+            position: absolute; top: 10px; left: 0; width: 100%; display: flex;
+            justify-content: space-between; padding: 0 20px; box-sizing: border-box;
+            pointer-events: none; color: white; text-shadow: 2px 2px 0 #000; font-size: 20px; z-index: 5;
+        }
+
+        #shield-bar-container {
+            width: 300px; height: 16px; background: rgba(0,0,0,0.5);
+            border: 2px solid #ffaa00; position: relative; margin-bottom: 5px; border-radius: 4px; display: block;
+        }
+        #shield-bar-fill {
+            width: 0%; height: 100%; background: linear-gradient(90deg, #ffaa00, #ffdd00); transition: width 0.2s;
+        }
+        #shield-text {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 12px; text-shadow: 1px 1px #000; color: white;
+        }
+
+        #health-bar-container {
+            width: 300px; height: 24px; background: rgba(0,0,0,0.5);
+            border: 2px solid #fff; position: relative; margin-bottom: 10px; border-radius: 4px;
+        }
+        #health-bar-fill {
+            width: 100%; height: 100%; background: linear-gradient(90deg, #ff3333, #cc0000); transition: width 0.2s;
+        }
+        #health-text {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 14px; text-shadow: 1px 1px #000;
+        }
+
+        #active-effects-container {
+            position: absolute; top: 40px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 10px; pointer-events: none; z-index: 5;
+        }
+        .effect-badge {
+            background: rgba(0,0,0,0.7); border: 2px solid #55ffff; padding: 4px 12px;
+            border-radius: 4px; color: white; font-weight: bold; text-shadow: 1px 1px #000; font-size: 14px;
+        }
+
+        #potion-inventory {
+            position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+            display: flex; flex-direction: column; gap: 2px; pointer-events: none; z-index: 5;
+        }
+        .potion-slot {
+            background: rgba(0,0,0,0.6); border: 1px solid #aaa; padding: 2px 4px;
+            border-radius: 4px; text-align: center; color: white; min-width: 50px;
+            text-shadow: 1px 1px #000; font-size: 9px;
+        }
+        .potion-slot span.keybind { font-size: 8px; color: #ffff55; display: block; margin-top: 1px; font-weight: bold; }
+        .potion-slot span.count { font-size: 10px; font-weight: bold; margin-left: 4px; }
+
+        #eat-progress-container {
+            position: absolute; top: 60%; left: 50%; transform: translate(-50%, -50%);
+            width: 200px; height: 20px; background: rgba(0,0,0,0.5); border: 2px solid white;
+            border-radius: 10px; overflow: hidden; display: none; z-index: 5;
+        }
+        #eat-progress-fill {
+            width: 0%; height: 100%; background: #ffaa00;
+        }
+        
+        #hotbar {
+            display: flex; flex-wrap: wrap; background: rgba(0,0,0,0.5); padding: 4px; border-radius: 4px;
+            border: 2px solid #ddd; transform: scale(0.85); transform-origin: bottom left; margin-top: 5px; pointer-events: auto; max-width: 550px;
+        }
+        .slot {
+            width: 40px; height: 40px; border: 2px solid #888; margin: 2px; display: flex; align-items: center; justify-content: center; background: #333; font-size: 20px; position: relative;
+        }
+        .slot.active { border-color: white; background: #555; transform: scale(1.1); z-index: 2; box-shadow: 0 0 10px rgba(255,255,255,0.5); }
+        .key-hint { position: absolute; top: 2px; left: 4px; font-size: 10px; color: #aaa; background: rgba(0,0,0,0.6); padding: 1px 2px; border-radius: 2px;}
+        .item-count { position:absolute; bottom:2px; right:4px; font-size:12px; font-weight:bold; color:white; text-shadow: 1px 1px 0 #000;}
+
+        #blocker {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.85); display: flex; flex-direction: column;
+            justify-content: center; align-items: center; color: white; z-index: 100;
+        }
+        
+        .menu-box {
+            background: rgba(40, 40, 40, 0.95); padding: 12px 20px; border: 3px solid #fff;
+            border-radius: 8px; text-align: center; width: 92%; max-width: 900px; max-height: 98vh; box-sizing: border-box; overflow-y: auto;
+        }
+
+        #start-menu h1 { margin: 0 0 4px 0; font-size: 22px; color: #ffff55; text-shadow: 2px 2px 0 #3f3f3f; }
+        #start-menu p { font-size: 11px; margin: 2px 0 6px 0; color: #aaa; }
+        
+        .btn {
+            display: block; width: 100%; padding: 8px 12px; margin: 4px 0; font-family: inherit; font-size: 14px; cursor: pointer; background: #444; color: white; border: 2px solid #888; transition: 0.2s; box-sizing: border-box;
+        }
+        .btn:hover { background: #666; border-color: white; transform: scale(1.005); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; background: #222; border-color: #444; color: #888; }
+        .map-btn.active { background: #55ffff; color: #000; border-color: #fff; font-weight: bold; }
+
+        .upgrade-grid { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; max-width: 900px; margin: 0 auto; transition: opacity 0.3s; }
+        
+        .upgrade-card {
+            background: #222; border: 2px solid #555; padding: 6px; width: 125px; cursor: pointer; transition: 0.2s; position: relative; display: flex; flex-direction: column; align-items: center;
+        }
+        .upgrade-card:hover { border-color: #ffff55; transform: translateY(-3px); background: #333; }
+        
+        .upgrade-card.disabled { filter: brightness(0.4); opacity: 0.6; cursor: not-allowed; }
+        .upgrade-card.disabled:hover { transform: none; background: #222; border-color: #555; }
+        .upgrade-card.armor { border-color: #3f51b5; }
+
+        .upgrade-title { color: #ffff55; font-weight: bold; margin-bottom: 3px; font-size: 13px; text-align: center; }
+        .upgrade-lvl { color: #aaa; font-size: 11px; margin-bottom: 3px; }
+        .upgrade-cost { color: #55ffff; font-weight: bold; margin-bottom: 3px; font-size: 13px; }
+        .upgrade-desc { font-size: 10px; color: #ddd; text-align: center; }
+        .armor-icon { font-size: 18px; margin-bottom: 3px; }
+        
+        #combo-text {
+            position: absolute; top: 40%; right: 10%; transform: translateY(-50%);
+            color: #ffaa00; font-weight: bold; font-size: 40px; text-shadow: 3px 3px #000, 0 0 10px #ff0000; pointer-events: none; opacity: 0; transition: opacity 0.3s, transform 0.1s; z-index: 10;
+        }
+        
+        #wave-announce {
+            position: absolute; top: 20%; left: 50%; transform: translate(-50%, -50%);
+            color: #ffff55; font-size: 48px; font-weight: bold; text-shadow: 4px 4px 0 #000; pointer-events: none; display: none; z-index: 20;
+        }
+
+        #custom-config-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 12px; max-width: 900px; margin: 0 auto; }
+        .config-row { margin: 0; background: rgba(0,0,0,0.6); padding: 5px 8px; border-radius: 4px; text-align: left; border: 1px solid #555; box-shadow: inset 0 0 5px rgba(0,0,0,0.8); }
+        .config-row label { font-size: 11px; color: #aaffff; display: flex; justify-content: space-between; margin-bottom: 4px; white-space: nowrap; font-weight: bold;}
+        .config-row span { color: #fff; font-weight: bold; }
+        
+        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; margin: 2px 0; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 12px; width: 12px; border-radius: 50%; background: #55ffff; cursor: pointer; margin-top: -4px; border: 1px solid white; box-shadow: 0 0 3px #000; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: #444; border-radius: 2px; }
+        
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.3); color: #fff; }
+            100% { transform: scale(1); }
+        }
+        .pop-anim { animation: pop 0.2s ease-out; }
+    </style>
+</head>
+<body>
+<div id="crosshair"></div>
+<div id="combo-text">2x COMBO!</div>
+<div id="wave-announce">WAVE 1</div>
+<div id="totem-pop" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0); color: #ffaa00; font-size: 100px; text-shadow: 0 0 20px #fff; pointer-events: none; opacity: 0; transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.5s; z-index: 50;">🗿</div>
+
+<div id="active-effects-container"></div>
+
+<div id="potion-inventory">
+    <div class="potion-slot" id="inv-speed" style="border-color: #55ffff;">Speed<span class="count" id="count-speed">0</span><span class="keybind">]]</span></div>
+    <div class="potion-slot" id="inv-strength" style="border-color: #ff5555;">Strength<span class="count" id="count-strength">0</span><span class="keybind">[[</span></div>
+    <div class="potion-slot" id="inv-void" style="border-color: #aa00aa;">Void Immune<span class="count" id="count-void">0</span><span class="keybind">[]</span></div>
+    <div class="potion-slot" id="inv-invis" style="border-color: #aaaaaa;">Invisibility<span class="count" id="count-invis">0</span><span class="keybind">;;</span></div>
+    <div class="potion-slot" id="inv-regen" style="border-color: #ff55aa;">Regen<span class="count" id="count-regen">0</span><span class="keybind">..</span></div>
+</div>
+
+<div id="eat-progress-container">
+    <div id="eat-progress-fill"></div>
+</div>
+
+<div id="top-hud">
+    <div id="wave-counter">Wave: 1</div>
+    <div id="gem-counter" style="color:#55ffff;">💎 0</div>
+    <div id="totem-counter" style="color:#ffaa00;">🗿 0</div>
+    <div id="mode-hud" style="color:#ff55ff; font-weight:bold;">SURVIVAL</div>
+    <div id="enemy-counter">Enemies: 0</div>
+    <button id="pause-btn" style="pointer-events: auto; background: rgba(0,0,0,0.5); color: white; border: 2px solid white; border-radius: 5px; font-family: inherit; font-size: 14px; cursor: pointer; padding: 2px 8px;">⏸️ PAUSE (P)</button>
+</div>
+
+<div id="ui-layer">
+    <div id="shield-bar-container">
+        <div id="shield-bar-fill"></div>
+        <div id="shield-text">0 / 80 Shield</div>
+    </div>
+    <div id="health-bar-container">
+        <div id="health-bar-fill"></div>
+        <div id="health-text">110 / 110 Hearts</div>
+    </div>
+    
+    <div id="hotbar">
+        <!-- Weapons -->
+        <div class="slot active" id="slot-sword"><span class="key-hint">1</span>⚔️</div>
+        <div class="slot" id="slot-mace"><span class="key-hint">2</span>🔨</div>
+        <div class="slot" id="slot-spear"><span class="key-hint">3</span>🔱</div>
+        
+        <!-- Sequential Food A-Series -->
+        <div class="slot" id="slot-bread" style="border-color: #c98c53;"><span class="key-hint">a1</span>🥖<span class="item-count" id="bread-count">0</span></div>
+        <div class="slot" id="slot-gapple" style="border-color: #ffaa00;"><span class="key-hint">a2</span>🍎<span class="item-count" id="gapple-count">4</span></div>
+        <div class="slot" id="slot-egapple" style="border-color: #ff55ff;"><span class="key-hint">a3</span>🍏<span class="item-count" id="egapple-count">0</span></div>
+        <div class="slot" id="slot-corn" style="border-color: #ffd700;"><span class="key-hint">a4</span>🌽<span class="item-count" id="corn-count">0</span></div>
+        <div class="slot" id="slot-plum" style="border-color: #800080;"><span class="key-hint">a5</span>🍑<span class="item-count" id="plum-count">0</span></div>
+        <div class="slot" id="slot-berries" style="border-color: #ff0055;"><span class="key-hint">a6</span>🍓<span class="item-count" id="berries-count">0</span></div>
+        <div class="slot" id="slot-honey" style="border-color: #ffaa00;"><span class="key-hint">a7</span>🍯<span class="item-count" id="honey-count">0</span></div>
+        <div class="slot" id="slot-carrot" style="border-color: #ff8800;"><span class="key-hint">a8</span>🥕<span class="item-count" id="carrot-count">0</span></div>
+        <div class="slot" id="slot-potato" style="border-color: #ddaa77;"><span class="key-hint">a9</span>🥔<span class="item-count" id="potato-count">0</span></div>
+        <div class="slot" id="slot-stew" style="border-color: #cc8855;"><span class="key-hint">a0</span>🥣<span class="item-count" id="stew-count">0</span></div>
+        
+        <!-- Sequential Food B-Series -->
+        <div class="slot" id="slot-beef" style="border-color: #aa3333;"><span class="key-hint">b1</span>🥩<span class="item-count" id="beef-count">0</span></div>
+        <div class="slot" id="slot-gcarrot" style="border-color: #ffff55;"><span class="key-hint">b2</span>✨🥕<span class="item-count" id="gcarrot-count">0</span></div>
+        
+        <!-- Misc -->
+        <div class="slot" id="slot-elytra"><span class="key-hint">E</span>🪽</div>
+        <div class="slot" id="armor-status-slot" style="border: none; background: transparent; opacity: 0.5;">
+            👕 <span id="armor-hud-val" style="font-size: 12px; color: #aaa;">No Armor</span>
+        </div>
+    </div>
+</div>
+
+<div id="blocker">
+    <div id="start-menu" class="menu-box">
+        <h1>MINECRAFT ARENA</h1>
+        <p style="font-size: 11px; color: #aaa; margin-bottom: 8px;">
+            WASD: Move | SPACE: Jump/Fly | L-CLICK: Attack/Eat | R-CLICK: Cobwebs | SHIFT: Boost | E: Elytra | P: Pause<br>
+            <span style="color:#ffaa00">Potions: Use Keybinds shown on right! [[ for Strength, ]] for Speed, [] for Void, ;; for Invis, .. for Regen!</span><br>
+            <span style="color:#ffaa00">Food: Type key sequences! (e.g., 'a' then '1' for Bread, 'a' then '2' for GApple)</span><br>
+            <span style="color:#ff55ff">C: Creative Mode | K: Open Shop (Creative)</span>
+        </p>
+
+        <h2 style="margin-top: 10px; color: #ffff55; font-size: 14px;">Select Map</h2>
+        <div style="display: flex; justify-content: center; gap: 10px; margin-bottom: 15px;">
+            <button class="btn map-btn active" id="btn-map-sky" onclick="selectMap('sky')" style="width: 23%;">Sky Islands</button>
+            <button class="btn map-btn" id="btn-map-magma" onclick="selectMap('magma')" style="width: 23%;">Ruin Castle</button>
+            <button class="btn map-btn" id="btn-map-crystal" onclick="selectMap('crystal')" style="width: 23%;">Crystal Labyrinth</button>
+            <button class="btn map-btn" id="btn-map-void" onclick="selectMap('void')" style="width: 23%;">Void Spire</button>
+        </div>
+        
+        <h2 style="font-size: 14px;">Custom Game Settings</h2>
+        <div id="custom-config-grid">
+            <div class="config-row"><label>Starting Health <span><span id="val-p-hp">110</span> HP</span></label><input type="range" id="conf-p-hp" min="10" max="1000" step="10" value="110" oninput="updateConfigUI()"></div>
+            <div class="config-row"><label>Starting Gems <span>💎 <span id="val-p-gems">0</span></span></label><input type="range" id="conf-p-gems" min="0" max="2000" step="50" value="0" oninput="updateConfigUI()"></div>
+            <div class="config-row"><label>Starting Totems <span>🗿 <span id="val-p-totems">0</span></span></label><input type="range" id="conf-p-totems" min="0" max="10" step="1" value="0" oninput="updateConfigUI()"></div>
+            
+            <div class="config-row"><label>Player Speed <span><span id="val-p-spd">100</span>%</span></label><input type="range" id="conf-p-spd" min="50" max="300" step="10" value="100" oninput="updateConfigUI()"></div>
+            <div class="config-row"><label>Player Reach <span><span id="val-p-reach">1.0</span>x</span></label><input type="range" id="conf-p-reach" min="0.5" max="3.0" step="0.1" value="1.0" oninput="updateConfigUI()"></div>
+            <div class="config-row"><label>Damage Bonus <span>+<span id="val-p-dmg">0</span></span></label><input type="range" id="conf-p-dmg" min="0" max="50" step="1" value="0" oninput="updateConfigUI()"></div>
+
+            <div class="config-row"><label style="color:#ffaa55">Enemy Count Mult <span><span id="val-e-count">1</span>x</span></label><input type="range" id="conf-e-count" min="1" max="10" step="1" value="1" oninput="updateConfigUI()"></div>
+            <div class="config-row"><label style="color:#ff55ff">Enemy Size <span><span id="val-e-size">300</span>%</span></label><input type="range" id="conf-e-size" min="50" max="500" step="10" value="300" oninput="updateConfigUI()"></div>
+            <div class="config-row"><label style="color:#ff5555">Enemy HP Mult <span><span id="val-e-hp">110</span>%</span></label><input type="range" id="conf-e-hp" min="10" max="500" step="10" value="110" oninput="updateConfigUI()"></div>
+            
+            <div class="config-row"><label style="color:#ff5555">Enemy Dmg Mult <span><span id="val-e-dmg">1</span>x</span></label><input type="range" id="conf-e-dmg" min="1" max="10" step="1" value="1" oninput="updateConfigUI()"></div>
+            <div class="config-row"><label style="color:#ff5555">Enemy Speed <span><span id="val-e-spd">100</span>%</span></label><input type="range" id="conf-e-spd" min="50" max="300" step="10" value="100" oninput="updateConfigUI()"></div>
+            <div class="config-row"><label style="color:#aaffaa">Enemy Armor Chc <span><span id="val-e-armor">20</span>%</span></label><input type="range" id="conf-e-armor" min="0" max="100" step="5" value="20" oninput="updateConfigUI()"></div>
+        </div>
+
+        <button class="btn" id="start-game-btn" style="margin-top: 15px; background: #2e7d32; font-size: 16px; font-weight: bold; padding: 12px;">START GAME</button>
+        <button class="btn" id="resume-settings-btn" style="margin-top: 15px; background: #2e7d32; font-size: 16px; font-weight: bold; padding: 12px; display: none;">RESUME & APPLY</button>
+        <button class="btn" id="fullscreen-btn">FULLSCREEN</button>
+    </div>
+
+    <div id="shop-menu" class="menu-box" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h2>WAVE COMPLETE! (MAX 5 LEVELS)</h2>
+            <div id="shop-gems" style="color:#55ffff; font-size:20px;">💎 Gems: 0</div>
+        </div>
+        
+        <div class="upgrade-grid">
+            <div class="upgrade-card" id="card-sharpness" onclick="buyUpgrade('sharpness')">
+                <div class="upgrade-title">Sharpness</div>
+                <div class="upgrade-lvl" id="lvl-sharpness">Lvl 0/5</div>
+                <div class="upgrade-cost" id="cost-sharpness">5 Gems</div>
+                <div class="upgrade-desc">Next: +0.5 Hearts Dmg</div>
+            </div>
+            
+            <div class="upgrade-card" id="card-crit" onclick="buyUpgrade('crit')">
+                <div class="upgrade-title">Critical</div>
+                <div class="upgrade-lvl" id="lvl-crit">Lvl 0/5</div>
+                <div class="upgrade-cost" id="cost-crit">5 Gems</div>
+                <div class="upgrade-desc">Next: +0.5 Hearts Crit</div>
+            </div>
+            
+            <div class="upgrade-card" id="card-frost" onclick="buyUpgrade('frost')">
+                <div class="upgrade-title" style="color:#aaaaff">Frost Aspect</div>
+                <div class="upgrade-lvl" id="lvl-frost">Lvl 0/5</div>
+                <div class="upgrade-cost" id="cost-frost">10 Gems</div>
+                <div class="upgrade-desc">Next: Slows Enemies</div>
+            </div>
+
+            <div class="upgrade-card armor" id="card-health" onclick="buyUpgrade('health')">
+                <div class="upgrade-title" style="color:#aaaaff">Max Health</div>
+                <div class="armor-icon">❤️</div>
+                <div class="upgrade-lvl" id="lvl-health">Lvl 0/5</div>
+                <div class="upgrade-cost" id="cost-health">20 Gems</div>
+                <div class="upgrade-desc">Next: HP Boost</div>
+            </div>
+
+            <div class="upgrade-card" id="card-speed" onclick="buyUpgrade('speed')">
+                <div class="upgrade-title" style="color:#ffffaa">Swiftness</div>
+                <div class="armor-icon">👟</div>
+                <div class="upgrade-lvl" id="lvl-speed">Lvl 0/5</div>
+                <div class="upgrade-cost" id="cost-speed">15 Gems</div>
+                <div class="upgrade-desc">Next: +15% Speed</div>
+            </div>
+
+            <div class="upgrade-card" id="card-elytraSpeed" onclick="buyUpgrade('elytraSpeed')">
+                <div class="upgrade-title" style="color:#ffffaa">Elytra Spd</div>
+                <div class="armor-icon">🪽</div>
+                <div class="upgrade-lvl" id="lvl-elytraSpeed">Lvl 0/5</div>
+                <div class="upgrade-cost" id="cost-elytraSpeed">20 Gems</div>
+                <div class="upgrade-desc">Next: +25% Flight Spd</div>
+            </div>
+
+            <div class="upgrade-card" id="card-jump" onclick="buyUpgrade('jump')">
+                <div class="upgrade-title" style="color:#ffffaa">Leaping</div>
+                <div class="armor-icon">🦘</div>
+                <div class="upgrade-lvl" id="lvl-jump">Lvl 0/5</div>
+                <div class="upgrade-cost" id="cost-jump">10 Gems</div>
+                <div class="upgrade-desc">Next: +20% Jump</div>
+            </div>
+
+            <div class="upgrade-card armor" id="card-lifesteal" onclick="buyUpgrade('lifesteal')">
+                <div class="upgrade-title" style="color:#ff5555">Lifesteal</div>
+                <div class="armor-icon">🩸</div>
+                <div class="upgrade-lvl" id="lvl-lifesteal">Lvl 0/5</div>
+                <div class="upgrade-cost" id="cost-lifesteal">25 Gems</div>
+                <div class="upgrade-desc">Next: Heal 0.5H/Hit</div>
+            </div>
+            
+            <div class="upgrade-card armor" id="card-resist" onclick="buyUpgrade('resist')">
+                <div class="upgrade-title" style="color:#cccccc">Iron Skin</div>
+                <div class="armor-icon">🛡️</div>
+                <div class="upgrade-lvl" id="lvl-resist">Lvl 0/5</div>
+                <div class="upgrade-cost" id="cost-resist">20 Gems</div>
+                <div class="upgrade-desc">Next: +10% Resist</div>
+            </div>
+
+            <div class="upgrade-card" id="card-lightningStrike" onclick="buyUpgrade('lightningStrike')">
+                <div class="upgrade-title" style="color:#ffff55">Lightning Strike</div>
+                <div class="armor-icon">⚡</div>
+                <div class="upgrade-lvl" id="lvl-lightningStrike">Lvl 0/5</div>
+                <div class="upgrade-cost" id="cost-lightningStrike">30 Gems</div>
+                <div class="upgrade-desc">Next: +5% Strike Chc</div>
+            </div>
+
+            <div class="upgrade-card" id="card-swordTier" onclick="buySwordTierUpgrade()">
+                <div class="upgrade-title" style="color:#ff55ff">Sword Type</div>
+                <div class="armor-icon">⚔️</div>
+                <div class="upgrade-lvl" id="lvl-swordTier">Dirt</div>
+                <div class="upgrade-cost" id="cost-swordTier">15 Gems</div>
+                <div class="upgrade-desc" id="desc-swordTier">Next: Wood (+0.5 Dmg)</div>
+            </div>
+
+            <div class="upgrade-card armor" id="card-armor" onclick="buyArmorUpgrade()">
+                <div class="upgrade-title" style="color:#aaaaff">Armor Set</div>
+                <div class="armor-icon">👕</div>
+                <div class="upgrade-lvl" id="lvl-armor">None</div>
+                <div class="upgrade-cost" id="cost-armor">10 Gems</div>
+                <div class="upgrade-desc" id="desc-armor">Next: Wood (10%)</div>
+            </div>
+        </div>
+
+        <h3 style="color:#ffaa00; margin-top: 20px; border-top: 1px solid #555; padding-top: 10px;">POTIONS & CONSUMABLES</h3>
+        <div class="upgrade-grid">
+            <div class="upgrade-card" id="card-pot-speed" onclick="buyPotion('speed')" style="border-color:#55ffff;">
+                <div class="upgrade-title">Speed Pot</div>
+                <div class="armor-icon">🧪</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-pot-speed" style="color:#55ffff;">60 Gems</div>
+                <div class="upgrade-desc">+20% Speed (30s)</div>
+            </div>
+            <div class="upgrade-card" id="card-pot-strength" onclick="buyPotion('strength')" style="border-color:#ff5555;">
+                <div class="upgrade-title">Strength Pot</div>
+                <div class="armor-icon">🧪</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-pot-strength" style="color:#55ffff;">60 Gems</div>
+                <div class="upgrade-desc">+20% Dmg (30s)</div>
+            </div>
+            <div class="upgrade-card" id="card-pot-voidImmune" onclick="buyPotion('voidImmune')" style="border-color:#aa00aa;">
+                <div class="upgrade-title">Void Pot</div>
+                <div class="armor-icon">🧪</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-pot-voidImmune" style="color:#55ffff;">60 Gems</div>
+                <div class="upgrade-desc">Bounce Void (30s)</div>
+            </div>
+            <div class="upgrade-card" id="card-pot-invis" onclick="buyPotion('invis')" style="border-color:#aaaaaa;">
+                <div class="upgrade-title">Invis Pot</div>
+                <div class="armor-icon">🧪</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-pot-invis" style="color:#55ffff;">60 Gems</div>
+                <div class="upgrade-desc">Enemies Stop (30s)</div>
+            </div>
+
+            <div class="upgrade-card" id="card-pot-regen" onclick="buyPotion('regen')" style="border-color:#ff55aa;">
+                <div class="upgrade-title">Regen Pot</div>
+                <div class="armor-icon">🧪</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-pot-regen" style="color:#55ffff;">60 Gems</div>
+                <div class="upgrade-desc">Extra Regen (30s)</div>
+            </div>
+
+            <div class="upgrade-card" id="card-bread" onclick="buyFood('bread')" style="border-color:#c98c53;">
+                <div class="upgrade-title" style="color:#c98c53">Bread</div>
+                <div class="armor-icon">🥖</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-bread">5 Gems</div>
+                <div class="upgrade-desc">Max 10 Shield</div>
+            </div>
+
+            <div class="upgrade-card" id="card-gapple" onclick="buyFood('gapple')" style="border-color:#ffaa00;">
+                <div class="upgrade-title" style="color:#ffaa00">Gold Apple</div>
+                <div class="armor-icon">🍎</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-gapple">10 Gems</div>
+                <div class="upgrade-desc">Max 20 Sh + Resist</div>
+            </div>
+
+            <div class="upgrade-card" id="card-egapple" onclick="buyFood('egapple')" style="border-color:#ff55ff;">
+                <div class="upgrade-title" style="color:#ff55ff">Ench. Apple</div>
+                <div class="armor-icon">🍏</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-egapple">50 Gems</div>
+                <div class="upgrade-desc">80 Sh, Regen, Buffs</div>
+            </div>
+            
+            <div class="upgrade-card" id="card-corn" onclick="buyFood('corn')" style="border-color:#ffd700;">
+                <div class="upgrade-title" style="color:#ffd700">Corn</div>
+                <div class="armor-icon">🌽</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-corn">20 Gems</div>
+                <div class="upgrade-desc">15 Sh, 5s Regen</div>
+            </div>
+
+            <div class="upgrade-card" id="card-plum" onclick="buyFood('plum')" style="border-color:#800080;">
+                <div class="upgrade-title" style="color:#800080">Plum</div>
+                <div class="armor-icon">🍑</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-plum">15 Gems</div>
+                <div class="upgrade-desc">10 Sh, 1s Reg, 8s Str</div>
+            </div>
+            
+            <div class="upgrade-card" id="card-berries" onclick="buyFood('berries')" style="border-color:#ff0055;">
+                <div class="upgrade-title" style="color:#ff0055">Sweet Berries</div>
+                <div class="armor-icon">🍓</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-berries">10 Gems</div>
+                <div class="upgrade-desc">5 Sh, 5s Ext. Spd</div>
+            </div>
+            
+            <div class="upgrade-card" id="card-honey" onclick="buyFood('honey')" style="border-color:#ffaa00;">
+                <div class="upgrade-title" style="color:#ffaa00">Honey Bottle</div>
+                <div class="armor-icon">🍯</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-honey">15 Gems</div>
+                <div class="upgrade-desc">20 Sh, 10s Jump Boost</div>
+            </div>
+
+            <div class="upgrade-card" id="card-carrot" onclick="buyFood('carrot')" style="border-color:#ff8800;">
+                <div class="upgrade-title" style="color:#ff8800">Carrot</div>
+                <div class="armor-icon">🥕</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-carrot">5 Gems</div>
+                <div class="upgrade-desc">5 Sh, 2s Speed</div>
+            </div>
+
+            <div class="upgrade-card" id="card-potato" onclick="buyFood('potato')" style="border-color:#ddaa77;">
+                <div class="upgrade-title" style="color:#ddaa77">Baked Potato</div>
+                <div class="armor-icon">🥔</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-potato">10 Gems</div>
+                <div class="upgrade-desc">15 Sh, 5s Resist</div>
+            </div>
+
+            <div class="upgrade-card" id="card-stew" onclick="buyFood('stew')" style="border-color:#cc8855;">
+                <div class="upgrade-title" style="color:#cc8855">Mushroom Stew</div>
+                <div class="armor-icon">🥣</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-stew">15 Gems</div>
+                <div class="upgrade-desc">10 Sh, 5s Reg/Jump</div>
+            </div>
+
+            <div class="upgrade-card" id="card-beef" onclick="buyFood('beef')" style="border-color:#aa3333;">
+                <div class="upgrade-title" style="color:#aa3333">Cooked Beef</div>
+                <div class="armor-icon">🥩</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-beef">20 Gems</div>
+                <div class="upgrade-desc">20 Sh, 5s Strength</div>
+            </div>
+
+            <div class="upgrade-card" id="card-gcarrot" onclick="buyFood('gcarrot')" style="border-color:#ffff55;">
+                <div class="upgrade-title" style="color:#ffff55">Golden Carrot</div>
+                <div class="armor-icon">✨🥕</div>
+                <div class="upgrade-lvl">Consumable</div>
+                <div class="upgrade-cost" id="cost-gcarrot">30 Gems</div>
+                <div class="upgrade-desc">30 Sh, 10s Spd/Reg</div>
+            </div>
+
+            <div class="upgrade-card" id="card-totem" onclick="buyFood('totem')">
+                <div class="upgrade-title" style="color:#ffaa00">Totem</div>
+                <div class="armor-icon">🗿</div>
+                <div class="upgrade-lvl" id="lvl-totem">Consumable</div>
+                <div class="upgrade-cost" id="cost-totem">400 Gems</div>
+                <div class="upgrade-desc">Revive w/ Half HP</div>
+            </div>
+        </div>
+
+        <button class="btn" id="next-wave-btn" style="margin-top:20px; background:#2e7d32; font-size:16px; font-weight:bold;">START NEXT WAVE</button>
+        <button class="btn" id="resume-shop-btn" style="margin-top:20px; background:#2e7d32; display:none; font-size:16px; font-weight:bold;">RESUME GAME</button>
+    </div>
+
+    <div id="game-over-menu" class="menu-box" style="display:none; position: relative; top: auto; background: rgba(50, 0, 0, 0.95); border-color: red;">
+        <h1 style="color:red; font-size: 40px; margin-bottom: 5px;">YOU DIED</h1>
+        <p id="final-score" style="margin-bottom: 20px; font-size: 18px;">Reached Wave 1</p>
+        <button class="btn" id="restart-btn" style="background:#2e7d32;">TRY AGAIN (SAME SETTINGS)</button>
+        <button class="btn" id="main-menu-btn" style="background:#555;">MAIN MENU (NEW SETTINGS)</button>
+    </div>
+
+    <div id="pause-menu" class="menu-box" style="display:none; position: relative; top: auto;">
+        <h1>PAUSED</h1>
+        <p style="color: #aaa; margin-bottom: 20px;">Take a breather.</p>
+        <button class="btn" id="resume-pause-btn">RESUME</button>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+    let camera, scene, renderer;
+    let skyDome;
+    
+    const BLOCK_SIZE = 1;
+    const GRAVITY = 30;
+    const JUMP_FORCE = 10;
+    const PLAYER_SPEED = 6; 
+    const ENEMY_BASE_SPEED = 10.125; 
+    const HP_SCALE = 2; // 1 Heart = 2 HP
+    let configGravityMult = 1.0; 
+    
+    const ARMOR_TIERS = [
+        { name: "None", reduction: 0.0, cost: 0 }, 
+        { name: "Wood", reduction: 0.10, cost: 10 }, 
+        { name: "Stone", reduction: 0.15, cost: 15 },
+        { name: "Iron", reduction: 0.20, cost: 20 }, 
+        { name: "Gold", reduction: 0.30, cost: 30 }, 
+        { name: "Emerald", reduction: 0.35, cost: 40 },
+        { name: "Diamond", reduction: 0.50, cost: 50 }, 
+        { name: "Amethyst", reduction: 0.60, cost: 70 }, 
+        { name: "Obsidian", reduction: 0.70, cost: 100 },
+        { name: "Bedrock", reduction: 0.80, cost: 150 }, 
+        { name: "Ruby", reduction: 0.85, cost: 220 }, 
+        { name: "Sapphire", reduction: 0.90, cost: 300 }
+    ];
+
+    const SWORD_TIERS = [
+        { name: "Dirt", bonus: 0.0, color: 0x8b5a2b, cost: 15 }, 
+        { name: "Wood", bonus: 0.5, color: 0xa1887f, cost: 20 }, 
+        { name: "Stone", bonus: 1.0, color: 0x7f8c8d, cost: 30 },
+        { name: "Iron", bonus: 1.5, color: 0xbdc3c7, cost: 45 }, 
+        { name: "Gold", bonus: 2.0, color: 0xf1c40f, cost: 60 }, 
+        { name: "Diamond", bonus: 3.0, color: 0x00ffff, cost: 80 },
+        { name: "Netherite", bonus: 3.5, color: 0x2c3e50, cost: 100 }, 
+        { name: "Moonstone", bonus: 4.0, color: 0xd2f8d2, cost: 130 }, 
+        { name: "Obsidian", bonus: 5.0, color: 0x8e44ad, cost: 170 },
+        { name: "Ruby", bonus: 6.0, color: 0xe0115f, cost: 220 }, 
+        { name: "Sapphire", bonus: 7.0, color: 0x0f52ba, cost: 280 }
+    ];
+
+    const WEAPON_TIERS = [
+        { name: "None", bonus: 0.0 }, { name: "Wood", bonus: 0.10 }, { name: "Stone", bonus: 0.25 }, 
+        { name: "Iron", bonus: 0.50 }, { name: "Gold", bonus: 0.75 }, { name: "Emerald", bonus: 1.00 }, 
+        { name: "Diamond", bonus: 1.50 }, { name: "Amethyst", bonus: 2.00 }, { name: "Obsidian", bonus: 3.00 }, 
+        { name: "Bedrock", bonus: 5.00 }
+    ];
+
+    const UPGRADES = {
+        sharpness: { max: 5, costs: [5, 10, 15, 20, 30], desc: function(lvl) { return "Next: +" + ((lvl+1) * 0.5).toFixed(1) + " Hearts Dmg"; } },
+        crit: { max: 5, costs: [5, 10, 15, 20, 30], desc: function(lvl) { return "Next: +" + ((lvl+1) * 0.5).toFixed(1) + " Hearts Crit"; } },
+        health: { max: 5, costs: [20, 40, 70, 100, 150], values: [20, 50, 100, 200, 300], desc: function(lvl) { return "Next: HP Boost"; } },
+        speed: { max: 5, costs: [15, 30, 50, 75, 110], desc: function(lvl) { return "Next: +" + ((lvl+1) * 15) + "% Speed"; } },
+        elytraSpeed: { max: 5, costs: [20, 40, 70, 100, 150], desc: function(lvl) { return "Next: +" + ((lvl+1) * 25) + "% Flight Spd"; } },
+        jump: { max: 5, costs: [10, 20, 35, 55, 80], desc: function(lvl) { return "Next: +" + ((lvl+1) * 20) + "% Jump"; } },
+        lifesteal: { max: 5, costs: [25, 50, 80, 120, 180], desc: function(lvl) { return "Next: Heal " + ((lvl+1) * 0.5).toFixed(1) + "H/Hit"; } },
+        frost: { max: 5, costs: [10, 20, 35, 55, 80], values: [0.3, 0.5, 0.7, 0.85, 0.90], desc: function(lvl) { return "Next: Slows Enemies"; } },
+        resist: { max: 5, costs: [20, 40, 70, 100, 150], values: [0.1, 0.2, 0.3, 0.4, 0.5], desc: function(lvl) { return "Next: +" + ((lvl+1) * 10) + "% Resist"; } },
+        lightningStrike: { max: 5, costs: [30, 45, 65, 90, 120], desc: function(lvl) { return "Next: +" + ((lvl+1) * 5) + "% Strike Chc"; } }
+    };
+
+    const MOB_TYPES = {
+        attacker: { color: 0xff0000, baseHearts: 15, baseMelee: 10, hasRanged: true, baseRangedDmg: 5, rangedCd: 10000, reduction: 0 },
+        defender: { color: 0x00ff00, baseHearts: 20, baseMelee: 5, hasRanged: false, reduction: 0.25 },
+        perfect: { color: 0xffffff, baseHearts: 35, baseMelee: 10, hasRanged: true, baseRangedDmg: 5, rangedCd: 10000, reduction: 0.25 },
+        ghost: { color: 0xaaaaaa, baseHearts: 10, baseMelee: 15, hasRanged: false, reduction: 0, speedMult: 2.5 },
+        titan: { color: 0x555555, baseHearts: 120, baseMelee: 35, hasRanged: false, reduction: 0.6, sizeMult: 3.0, speedMult: 0.4 }
+    };
+
+    let controlsEnabled = false;
+    let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false, canJump = false, moveUp = false;
+    let moveBoost = false, moveBrake = false;
+    let velocity = new THREE.Vector3();
+    let prevTime = performance.now();
+    let lastRegenTime = 0;
+    
+    let currentWeapon = 0; 
+    let elytraActive = false;
+    let peakY = 0;
+    let fallDistanceForMace = 0;
+    
+    let blocks = []; 
+    let swordMesh, maceMesh, spearMesh;
+    let enemyProjectiles = []; 
+    let enemies = []; 
+    let particles = [];
+    let hitTexts = []; 
+    
+    let totems = 0;
+    let bread = 0;
+    let goldenApples = 4;
+    let enchantedApples = 0;
+    let corn = 0;
+    let plum = 0;
+    let sweetBerries = 0;
+    let honeyBottles = 0;
+    let carrots = 0;
+    let potatoes = 0;
+    let stews = 0;
+    let beefs = 0;
+    let gcarrots = 0;
+    
+    let isEating = false;
+    let eatProgress = 0;
+
+    let isCreative = false;
+    let originalGems = 0; 
+    let wave = 0;
+    let gems = 0;
+    let isGameActive = false;
+    let swordSwinging = false;
+    let raycaster = new THREE.Raycaster();
+    let currentMapType = 'sky';
+
+    let critStreak = 0;
+    let comboCount = 0;
+    let comboTimer = 0;
+    let lastCritTime = 0;
+    let shopSafetyLock = false;
+
+    let baseMaxHearts = 110;
+    let bonusDamage = 0; 
+    let playerHealth = 220; 
+    let playerShield = 0; 
+    
+    let configPlayerSpeedMult = 1.0;
+    let configPlayerReachMult = 1.0;
+    
+    let baseSwordCooldown = 200;
+    let PLAYER_REACH = 3.0; 
+    let ENEMY_ATTACK_RANGE = 3.0; 
+    
+    let lastSwordAttackTime = 0;
+    let lastSpearAttackTime = 0; 
+    
+    let configEnemyCountMult = 1; 
+    let configEnemyHpMult = 1.1;
+    let configEnemyDmgMult = 1.0; 
+    let configEnemySpeedMult = 1.0;
+    let configEnemySizeMult = 3.0; 
+    let configEnemyArmorChance = 0.2; 
+    
+    let configSpawnAtt = 0.25;
+    let configSpawnDef = 0.25;
+    let configSpawnGhost = 0.25;
+    let configSpawnTitan = 0.24;
+    let configSpawnPerf = 0.01;
+
+    let stats = { 
+        sharpness: 0, crit: 0, health: 0, armorIndex: 0, swordTierIndex: 0, speed: 0, 
+        elytraSpeed: 0, jump: 0, lifesteal: 0, frost: 0, resist: 0, lightningStrike: 0 
+    };
+    let potions = { speed: 0, strength: 0, voidImmune: 0, invis: 0, regen: 0 };
+    
+    let activeEffects = { 
+        speed: 0, extremeSpeed: 0, jumpBoost: 0, strength: 0, voidImmune: 0, 
+        invis: 0, regen: 0, resistance: 0, resistanceAmt: 0 
+    };
+    let keyHistory = [];
+
+    function createPixelTexture(color, noiseAmount) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 64; canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = color; ctx.fillRect(0,0,64,64);
+        for(let i=0; i<400; i++) {
+            ctx.fillStyle = "rgba(0,0,0," + (Math.random() * noiseAmount) + ")";
+            ctx.fillRect(Math.random()*64, Math.random()*64, 4, 4);
+        }
+        ctx.strokeStyle = "rgba(0,0,0,0.2)"; ctx.lineWidth = 4; ctx.strokeRect(0,0,64,64);
+        const tex = new THREE.CanvasTexture(canvas); tex.magFilter = THREE.NearestFilter; return tex;
+    }
+
+    const woodTex = createPixelTexture('#a1887f', 0.1); 
+    const grassTex = createPixelTexture('#4caf50', 0.15); 
+    const dirtTex = createPixelTexture('#5d4037', 0.15);
+    const stoneBrickTex = createPixelTexture('#7f8c8d', 0.3);
+    const obsidianTex = createPixelTexture('#2c003e', 0.5);
+
+    const matEnemy = new THREE.MeshLambertMaterial({ map: createPixelTexture('#ffffff', 0.1) }); 
+    const matFire = new THREE.MeshLambertMaterial({ map: createPixelTexture('#ff9800', 0.3), transparent: true, opacity: 0.8 });
+    const matBedrock = new THREE.MeshLambertMaterial({ map: createPixelTexture('#333333', 0.8) });
+    const matGrass = new THREE.MeshLambertMaterial({ map: grassTex });
+    const matWood = new THREE.MeshLambertMaterial({ map: woodTex });
+    const matLeaves = new THREE.MeshLambertMaterial({ map: createPixelTexture('#2e7d32', 0.2) });
+    
+    const matMagma = new THREE.MeshLambertMaterial({ color: 0xff8888 }); 
+    const matLava = new THREE.MeshBasicMaterial({ color: 0xffaa00 }); 
+    const matCrystalBase = new THREE.MeshLambertMaterial({ color: 0xaaaacc }); 
+    const matCrystalGlow = new THREE.MeshBasicMaterial({ color: 0x55ffff, transparent: true, opacity: 0.8 }); 
+    const matGlass = new THREE.MeshLambertMaterial({ color: 0x888899, transparent: true, opacity: 0.85 }); 
+    const matVoid = new THREE.MeshLambertMaterial({ map: createPixelTexture('#2a0044', 0.6) });
+
+    const cobwebCanvas = document.createElement('canvas');
+    cobwebCanvas.width = 64; cobwebCanvas.height = 64;
+    const ctxCob = cobwebCanvas.getContext('2d');
+    ctxCob.fillStyle = 'rgba(200, 200, 200, 0.1)'; ctxCob.fillRect(0,0,64,64);
+    ctxCob.strokeStyle = 'rgba(255, 255, 255, 0.9)'; ctxCob.lineWidth = 2;
+    ctxCob.beginPath(); ctxCob.moveTo(0,0); ctxCob.lineTo(64,64); ctxCob.moveTo(64,0); ctxCob.lineTo(0,64);
+    ctxCob.moveTo(32,0); ctxCob.lineTo(32,64); ctxCob.moveTo(0,32); ctxCob.lineTo(64,32); ctxCob.stroke();
+    for (let i=10; i<32; i+=10) { ctxCob.beginPath(); ctxCob.arc(32, 32, i, 0, Math.PI*2); ctxCob.stroke(); }
+    const cobwebTex = new THREE.CanvasTexture(cobwebCanvas); cobwebTex.magFilter = THREE.NearestFilter;
+    const matCobweb = new THREE.MeshBasicMaterial({ map: cobwebTex, transparent: true, opacity: 0.8, depthWrite: false });
+
+    window.selectMap = function(mapId) {
+        currentMapType = mapId;
+        document.getElementById('btn-map-sky').classList.remove('active');
+        document.getElementById('btn-map-magma').classList.remove('active');
+        document.getElementById('btn-map-crystal').classList.remove('active');
+        document.getElementById('btn-map-void').classList.remove('active');
+        document.getElementById('btn-map-' + mapId).classList.add('active');
+    };
+
+    window.onload = function() {
+        init();
+        attachUIEvents();
+        animate();
+    };
+
+    function attachUIEvents() {
+        document.getElementById('start-game-btn').addEventListener('click', function() {
+            applyCustomConfig(true); 
+            buildMap(); 
+            document.getElementById('start-menu').style.display = 'none';
+            camera.position.set(0, 100, 0); 
+            velocity.set(0, 0, 0);
+            isGameActive = true; 
+            nextWave(); 
+            document.body.requestPointerLock();
+        });
+
+        document.getElementById('resume-settings-btn').addEventListener('click', function() {
+            document.getElementById('start-menu').style.display = 'none'; 
+            document.getElementById('blocker').style.display = 'none';
+            applyCustomConfig(false); 
+            document.body.requestPointerLock();
+        });
+
+        document.getElementById('fullscreen-btn').addEventListener('click', function() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(function(e){}); 
+            } else {
+                document.exitFullscreen(); 
+            }
+        });
+        
+        document.getElementById('pause-btn').addEventListener('click', function() {
+            if(controlsEnabled) { document.exitPointerLock(); }
+        });
+
+        document.getElementById('next-wave-btn').addEventListener('click', function() {
+            nextWave();
+        });
+
+        document.getElementById('resume-shop-btn').addEventListener('click', function() {
+            document.getElementById('shop-menu').style.display = 'none'; 
+            document.getElementById('blocker').style.display = 'none';
+            document.body.requestPointerLock();
+        });
+        
+        document.getElementById('restart-btn').addEventListener('click', function() {
+            restartSameSettings();
+        });
+        
+        document.getElementById('main-menu-btn').addEventListener('click', function() {
+            returnToMainMenu();
+        });
+        
+        document.getElementById('resume-pause-btn').addEventListener('click', function() {
+            document.body.requestPointerLock();
+        });
+    }
+
+    function init() {
+        scene = new THREE.Scene();
+        
+        skyDome = new THREE.Mesh(new THREE.SphereGeometry(250, 32, 32), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false }));
+        scene.add(skyDome);
+        updateEnvironment('sky'); 
+
+        camera = new THREE.PerspectiveCamera(100, window.innerWidth / window.innerHeight, 0.1, 300);
+        camera.rotation.order = 'YXZ'; 
+
+        scene.add(new THREE.AmbientLight(0xffffff, 1.0)); 
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.4); 
+        dirLight.position.set(20, 40, 20); 
+        scene.add(dirLight);
+
+        document.addEventListener('pointerlockchange', function() {
+            controlsEnabled = (document.pointerLockElement === document.body);
+            if(!isGameActive) return; 
+            if(!controlsEnabled) {
+                if (document.getElementById('shop-menu').style.display !== 'block' && 
+                    document.getElementById('game-over-menu').style.display !== 'block' &&
+                    document.getElementById('start-menu').style.display !== 'block') {
+                    document.getElementById('blocker').style.display = 'flex';
+                    document.getElementById('pause-menu').style.display = 'block';
+                }
+                isEating = false;
+                document.getElementById('eat-progress-container').style.display = 'none';
+            } else {
+                document.getElementById('blocker').style.display = 'none';
+                document.getElementById('pause-menu').style.display = 'none';
+                document.getElementById('start-menu').style.display = 'none';
+                document.getElementById('shop-menu').style.display = 'none';
+            }
+        });
+
+        document.addEventListener('mousemove', function(e) {
+            if (!controlsEnabled) return;
+            camera.rotation.y -= e.movementX * 0.002;
+            camera.rotation.x -= e.movementY * 0.002;
+            camera.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, camera.rotation.x));
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if(!isGameActive) return;
+            if(e.code === 'Tab') e.preventDefault(); 
+            
+            const now = performance.now();
+            keyHistory.push({ key: e.key.toLowerCase(), time: now });
+            if (keyHistory.length > 20) keyHistory.shift();
+            
+            const matchedFood = checkPotionCombos();
+
+            switch (e.code) {
+                case 'KeyW': moveForward = true; break;
+                case 'KeyA': moveLeft = true; break;
+                case 'KeyS': moveBackward = true; break;
+                case 'KeyD': moveRight = true; break;
+                case 'Tab': moveBrake = true; break;
+                case 'KeyP': if(controlsEnabled) document.exitPointerLock(); break;
+                case 'KeyK': if(controlsEnabled && isCreative) openMidGameShop(); break;
+                case 'KeyC':
+                    if (!isCreative) {
+                        isCreative = true; document.getElementById('mode-hud').innerText = "CREATIVE"; originalGems = gems; gems = "∞";
+                        updateHUD(); updateShopUI();
+                    }
+                    break;
+                case 'KeyQ':
+                    if (isCreative) {
+                        isCreative = false; document.getElementById('mode-hud').innerText = "SURVIVAL"; gems = originalGems;
+                        updateHUD(); updateShopUI();
+                    }
+                    break;
+                case 'Space': 
+                    moveUp = true; 
+                    const playerInWeb = getWebPenalty(camera.position, true, 0.5, 1.6);
+                    if (canJump && !elytraActive && !playerInWeb) { 
+                        const jumpBonus = 1 + (stats.jump * 0.2) + (activeEffects.jumpBoost > 0 ? 1.5 : 0);
+                        velocity.y += (JUMP_FORCE * jumpBonus); canJump = false; 
+                    } else if (playerInWeb) { velocity.y = 2.0; }
+                    break;
+                case 'Digit1': if(!matchedFood) switchWeapon(0); break;
+                case 'Digit2': if(!matchedFood) switchWeapon(1); break;
+                case 'Digit3': if(!matchedFood) switchWeapon(2); break;
+                case 'ShiftLeft':
+                case 'ShiftRight': moveBoost = true; break;
+                case 'KeyE': toggleElytra(); break;
+            }
+        });
+        
+        document.addEventListener('keyup', function(e) {
+            switch (e.code) {
+                case 'KeyW': moveForward = false; break;
+                case 'KeyA': moveLeft = false; break;
+                case 'KeyS': moveBackward = false; break;
+                case 'KeyD': moveRight = false; break;
+                case 'Space': moveUp = false; break;
+                case 'Tab': moveBrake = false; break;
+                case 'ShiftLeft':
+                case 'ShiftRight': moveBoost = false; break;
+            }
+        });
+
+        document.addEventListener('mousedown', function(e) {
+            if (!controlsEnabled || !isGameActive) return;
+            if (e.button === 0) {
+                let canEat = false;
+                if (currentWeapon === 3 && bread > 0) canEat = true;
+                if (currentWeapon === 4 && goldenApples > 0) canEat = true;
+                if (currentWeapon === 5 && enchantedApples > 0) canEat = true;
+                if (currentWeapon === 6 && corn > 0) canEat = true;
+                if (currentWeapon === 7 && plum > 0) canEat = true;
+                if (currentWeapon === 8 && sweetBerries > 0) canEat = true;
+                if (currentWeapon === 9 && honeyBottles > 0) canEat = true;
+                if (currentWeapon === 10 && carrots > 0) canEat = true;
+                if (currentWeapon === 11 && potatoes > 0) canEat = true;
+                if (currentWeapon === 12 && stews > 0) canEat = true;
+                if (currentWeapon === 13 && beefs > 0) canEat = true;
+                if (currentWeapon === 14 && gcarrots > 0) canEat = true;
+                
+                if (canEat && !isEating) { 
+                    isEating = true; eatProgress = 0; document.getElementById('eat-progress-container').style.display = 'block'; 
+                } else if (currentWeapon <= 2) { 
+                    performAction(); 
+                }
+            }
+            if (e.button === 2) placeBlock(); 
+        });
+
+        document.addEventListener('mouseup', function(e) {
+            if (e.button === 0 && isEating) { 
+                isEating = false; 
+                document.getElementById('eat-progress-container').style.display = 'none'; 
+            }
+        });
+        
+        document.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+
+        const swordGeo = new THREE.BoxGeometry(0.1, 0.1, 0.8); 
+        const swordMat = new THREE.MeshLambertMaterial({ map: woodTex });
+        swordMesh = new THREE.Mesh(swordGeo, swordMat); 
+        swordMesh.position.set(0.3, -0.3, -0.5); 
+        swordMesh.rotation.x = -Math.PI / 4;
+        camera.add(swordMesh);
+
+        const maceGroup = new THREE.Group();
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.8), new THREE.MeshLambertMaterial({color: 0x3d2314}));
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.25), new THREE.MeshLambertMaterial({color: 0x222222}));
+        head.position.y = 0.4; 
+        maceGroup.add(handle); 
+        maceGroup.add(head);
+        maceGroup.position.set(0.3, -0.3, -0.5); 
+        maceGroup.rotation.x = -Math.PI / 4; 
+        maceGroup.visible = false;
+        camera.add(maceGroup); 
+        maceMesh = maceGroup;
+
+        const spearGroup = new THREE.Group();
+        const spearShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.8), new THREE.MeshLambertMaterial({color: 0x5d4037}));
+        const spearTip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.4), new THREE.MeshLambertMaterial({color: 0x9e9e9e}));
+        spearTip.position.y = 1.1; 
+        spearGroup.add(spearShaft); 
+        spearGroup.add(spearTip);
+        spearGroup.position.set(0.3, -0.3, -0.8); 
+        spearGroup.rotation.x = -Math.PI / 2; 
+        spearGroup.visible = false;
+        camera.add(spearGroup); 
+        spearMesh = spearGroup;
+
+        scene.add(camera);
+        renderer = new THREE.WebGLRenderer({ antialias: true }); 
+        renderer.setSize(window.innerWidth, window.innerHeight); 
+        document.body.appendChild(renderer.domElement);
+        
+        window.addEventListener('resize', function() { 
+            camera.aspect = window.innerWidth / window.innerHeight; 
+            camera.updateProjectionMatrix(); 
+            renderer.setSize(window.innerWidth, window.innerHeight); 
+        });
+        
+        updateConfigUI();
+        updateFoodUI();
+    }
+
+    function updateEnvironment(mapType) {
+        const skyCanvas = document.createElement('canvas');
+        skyCanvas.width = 1024; skyCanvas.height = 1024;
+        const skyCtx = skyCanvas.getContext('2d');
+        const grd = skyCtx.createLinearGradient(0, 0, 0, 1024);
+
+        if (mapType === 'sky') {
+            grd.addColorStop(0, "#2c6c99"); 
+            grd.addColorStop(0.5, "#428bca"); 
+            grd.addColorStop(1, "#5bc0de");
+            skyCtx.fillStyle = grd; 
+            skyCtx.fillRect(0,0,1024,1024);
+            for(let i=0; i<300; i++) {
+                skyCtx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                skyCtx.beginPath(); 
+                skyCtx.arc(Math.random()*1024, Math.random()*1024, Math.random()*4, 0, Math.PI*2); 
+                skyCtx.fill();
+            }
+        } else if (mapType === 'magma') {
+            grd.addColorStop(0, "#2a0000"); 
+            grd.addColorStop(0.5, "#8b0000"); 
+            grd.addColorStop(1, "#ff4500");
+            skyCtx.fillStyle = grd; 
+            skyCtx.fillRect(0,0,1024,1024);
+            for(let i=0; i<500; i++) {
+                skyCtx.fillStyle = 'rgba(255, 200, 0, 0.8)';
+                skyCtx.fillRect(Math.random()*1024, Math.random()*1024, 2, Math.random()*10);
+            }
+        } else if (mapType === 'crystal') {
+            grd.addColorStop(0, "#0a001a"); 
+            grd.addColorStop(0.5, "#2a004a"); 
+            grd.addColorStop(1, "#4a154b");
+            skyCtx.fillStyle = grd; 
+            skyCtx.fillRect(0,0,1024,1024);
+            for(let i=0; i<800; i++) {
+                skyCtx.fillStyle = Math.random() > 0.5 ? '#00ffff' : '#ff00ff';
+                skyCtx.beginPath(); 
+                skyCtx.arc(Math.random()*1024, Math.random()*1024, Math.random()*2, 0, Math.PI*2); 
+                skyCtx.fill();
+            }
+        } else if (mapType === 'void') {
+            grd.addColorStop(0, "#000000"); 
+            grd.addColorStop(0.5, "#0a0a0a"); 
+            grd.addColorStop(1, "#111111");
+            skyCtx.fillStyle = grd; 
+            skyCtx.fillRect(0,0,1024,1024);
+            for(let i=0; i<2000; i++) {
+                skyCtx.fillStyle = '#ffffff';
+                skyCtx.beginPath(); 
+                skyCtx.arc(Math.random()*1024, Math.random()*1024, Math.random()*1.5, 0, Math.PI*2); 
+                skyCtx.fill();
+            }
+        }
+        
+        if (skyDome) {
+            if (skyDome.material.map) skyDome.material.map.dispose();
+            skyDome.material.map = new THREE.CanvasTexture(skyCanvas);
+            skyDome.material.needsUpdate = true;
+        }
+    }
+
+    function checkPotionCombos() {
+        let foodMatched = false;
+        const check = function(k1, k2) {
+            const len = keyHistory.length;
+            if (len >= 2) {
+                if (keyHistory[len - 1].key === k2) {
+                    for(let i = len - 2; i >= 0; i--) {
+                        if (keyHistory[len - 1].time - keyHistory[i].time > 1000) break;
+                        if (keyHistory[i].key === k1) {
+                            keyHistory = []; 
+                            return true; 
+                        }
+                    }
+                }
+            }
+            return false;
+        };
+        
+        if (check('[', '[')) usePotion('strength');
+        else if (check(']', ']')) usePotion('speed');
+        else if (check('[', ']')) usePotion('voidImmune');
+        else if (check(';', ';')) usePotion('invis');
+        else if (check('.', '.')) usePotion('regen');
+
+        if (check('a', '1')) { switchWeapon(3); foodMatched = true; }
+        else if (check('a', '2')) { switchWeapon(4); foodMatched = true; }
+        else if (check('a', '3')) { switchWeapon(5); foodMatched = true; }
+        else if (check('a', '4')) { switchWeapon(6); foodMatched = true; }
+        else if (check('a', '5')) { switchWeapon(7); foodMatched = true; }
+        else if (check('a', '6')) { switchWeapon(8); foodMatched = true; }
+        else if (check('a', '7')) { switchWeapon(9); foodMatched = true; }
+        else if (check('a', '8')) { switchWeapon(10); foodMatched = true; }
+        else if (check('a', '9')) { switchWeapon(11); foodMatched = true; }
+        else if (check('a', '0')) { switchWeapon(12); foodMatched = true; }
+        else if (check('b', '1')) { switchWeapon(13); foodMatched = true; }
+        else if (check('b', '2')) { switchWeapon(14); foodMatched = true; }
+
+        return foodMatched;
+    }
+
+    function usePotion(type) {
+        if (potions[type] > 0) {
+            potions[type]--;
+            activeEffects[type] = 30.0;
+            spawnCritParticles(camera.position);
+            updateFoodUI();
+        }
+    }
+
+    function updateFoodUI() {
+        document.getElementById('count-speed').innerText = potions.speed;
+        document.getElementById('count-strength').innerText = potions.strength;
+        document.getElementById('count-void').innerText = potions.voidImmune;
+        document.getElementById('count-invis').innerText = potions.invis;
+        document.getElementById('count-regen').innerText = potions.regen;
+        
+        document.getElementById('bread-count').innerText = bread;
+        document.getElementById('gapple-count').innerText = goldenApples;
+        document.getElementById('egapple-count').innerText = enchantedApples;
+        document.getElementById('corn-count').innerText = corn;
+        document.getElementById('plum-count').innerText = plum;
+        document.getElementById('berries-count').innerText = sweetBerries;
+        document.getElementById('honey-count').innerText = honeyBottles;
+        document.getElementById('carrot-count').innerText = carrots;
+        document.getElementById('potato-count').innerText = potatoes;
+        document.getElementById('stew-count').innerText = stews;
+        document.getElementById('beef-count').innerText = beefs;
+        document.getElementById('gcarrot-count').innerText = gcarrots;
+    }
+
+    function buildMap() {
+        updateEnvironment(currentMapType);
+        
+        for (let i = blocks.length - 1; i >= 0; i--) scene.remove(blocks[i]);
+        blocks = []; 
+        const oldGround = scene.children.find(function(c) { return c.name === "ground"; }); 
+        if (oldGround) scene.remove(oldGround);
+
+        const MAP_Y = 50;
+
+        if (currentMapType === 'sky') {
+            const centerMesh = new THREE.Mesh(new THREE.BoxGeometry(40, 5, 40), matGrass); 
+            centerMesh.position.set(0, MAP_Y - 2.5, 0); 
+            scene.add(centerMesh); 
+            blocks.push(centerMesh);
+            
+            const trunk = new THREE.Mesh(new THREE.BoxGeometry(2, 10, 2), matWood); 
+            trunk.position.set(0, MAP_Y + 5, 0); 
+            scene.add(trunk); 
+            blocks.push(trunk);
+
+            const leaves = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), matLeaves); 
+            leaves.position.set(0, MAP_Y + 12, 0); 
+            scene.add(leaves); 
+            blocks.push(leaves);
+
+            const sideCoords = [
+                {x: 12, z: 0}, {x: -12, z: 0}, {x: 0, z: 12}, {x: 0, z: -12}, 
+                {x: 8, z: 8}, {x: -8, z: -8}
+            ];
+        
+            sideCoords.forEach(function(pos) {
+                const sideMesh = new THREE.Mesh(new THREE.BoxGeometry(20, 3, 20), matGrass); 
+                sideMesh.position.set(pos.x, MAP_Y + 2.5, pos.z); 
+                scene.add(sideMesh); 
+                blocks.push(sideMesh);
+
+                const spawnerMat = matBedrock.clone(); 
+                spawnerMat.color.setHex(0x333355); 
+                const spawner = new THREE.Mesh(new THREE.BoxGeometry(4,4,4), spawnerMat); 
+                spawner.position.set(pos.x, MAP_Y + 6, pos.z); 
+                scene.add(spawner); 
+                blocks.push(spawner); 
+                
+                const fire = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), matFire); 
+                fire.position.set(0, 2.5, 0); 
+                spawner.add(fire);
+            });
+
+        } else if (currentMapType === 'magma') {
+            const floor = new THREE.Mesh(new THREE.BoxGeometry(120, 2, 120), matMagma); 
+            floor.position.set(0, MAP_Y - 1, 0); 
+            scene.add(floor); 
+            floor.name = "ground"; 
+            blocks.push(floor);
+            
+            const centerPedestal = new THREE.Mesh(new THREE.BoxGeometry(24, 6, 24), matMagma); 
+            centerPedestal.position.set(0, MAP_Y + 3, 0); 
+            scene.add(centerPedestal); 
+            blocks.push(centerPedestal);
+
+            const keep = new THREE.Mesh(new THREE.BoxGeometry(14, 15, 14), matMagma); 
+            keep.position.set(0, MAP_Y + 13, 0); 
+            scene.add(keep); 
+            blocks.push(keep);
+
+            const corners = [{x: 45, z: 45}, {x: -45, z: 45}, {x: 45, z: -45}, {x: -45, z: -45}];
+            corners.forEach(function(pos) {
+                const tower = new THREE.Mesh(new THREE.BoxGeometry(18, 25, 18), matMagma); 
+                tower.position.set(pos.x, MAP_Y + 12.5, pos.z); 
+                scene.add(tower); 
+                blocks.push(tower);
+
+                const spawner = new THREE.Mesh(new THREE.BoxGeometry(4,4,4), matBedrock); 
+                spawner.position.set(pos.x, MAP_Y + 27, pos.z); 
+                scene.add(spawner); 
+                blocks.push(spawner); 
+
+                const fire = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), matLava); 
+                fire.position.set(0, 2.5, 0); 
+                spawner.add(fire);
+            });
+            
+            const pools = [{x: 30, z: 0, w: 20, d: 60}, {x: -30, z: 0, w: 20, d: 60}, {x: 0, z: 30, w: 60, d: 20}, {x: 0, z: -30, w: 60, d: 20}];
+            pools.forEach(function(pos) {
+                const p = new THREE.Mesh(new THREE.BoxGeometry(pos.w, 1.5, pos.d), matLava); 
+                p.position.set(pos.x, MAP_Y + 0.1, pos.z); 
+                scene.add(p);
+            });
+
+        } else if (currentMapType === 'crystal') {
+            const floor = new THREE.Mesh(new THREE.BoxGeometry(130, 2, 130), matGlass); 
+            floor.position.set(0, MAP_Y - 1, 0); 
+            scene.add(floor); 
+            floor.name = "ground"; 
+            blocks.push(floor);
+            
+            for(let i=0; i<5; i++) {
+                const size = 30 - (i*4);
+                const step = new THREE.Mesh(new THREE.BoxGeometry(size, 3, size), matCrystalBase);
+                step.position.set(0, MAP_Y + 1.5 + (i*3), 0); 
+                scene.add(step); 
+                blocks.push(step);
+            }
+
+            const paths = [{x: 45, z: 0, w: 30, d: 10}, {x: -45, z: 0, w: 30, d: 10}, {x: 0, z: 45, w: 10, d: 30}, {x: 0, z: -45, w: 10, d: 30}];
+            paths.forEach(function(pos) {
+                const plat = new THREE.Mesh(new THREE.BoxGeometry(pos.w, 2, pos.d), matCrystalBase); 
+                plat.position.set(pos.x, MAP_Y + 1, pos.z); 
+                scene.add(plat); 
+                blocks.push(plat);
+
+                const neonLine = new THREE.Mesh(new THREE.BoxGeometry(pos.w+1, 0.5, pos.d+1), matCrystalGlow); 
+                neonLine.position.set(pos.x, MAP_Y + 1, pos.z); 
+                scene.add(neonLine);
+
+                const spawner = new THREE.Mesh(new THREE.BoxGeometry(4,4,4), matBedrock); 
+                spawner.position.set(pos.x, MAP_Y + 4, pos.z); 
+                scene.add(spawner); 
+                blocks.push(spawner); 
+
+                const fire = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), matCrystalGlow); 
+                fire.position.set(0, 2.5, 0); 
+                spawner.add(fire);
+            });
+            
+            const crystals = [{x: 50, z: 50}, {x: -50, z: 50}, {x: 50, z: -50}, {x: -50, z: -50}];
+            crystals.forEach(function(pos) {
+                const block = new THREE.Mesh(new THREE.BoxGeometry(15, 15, 15), matCrystalBase); 
+                block.position.set(pos.x, MAP_Y + 7.5, pos.z); 
+                scene.add(block); 
+                blocks.push(block);
+            });
+        } else if (currentMapType === 'void') {
+            const centerMesh = new THREE.Mesh(new THREE.BoxGeometry(30, 5, 30), matVoid); 
+            centerMesh.position.set(0, MAP_Y - 2.5, 0); 
+            scene.add(centerMesh); 
+            blocks.push(centerMesh);
+
+            const spire = new THREE.Mesh(new THREE.CylinderGeometry(4, 8, 40, 8), matVoid); 
+            spire.position.set(0, MAP_Y + 15, 0); 
+            scene.add(spire); 
+            blocks.push(spire);
+
+            const sideCoords = [{x: 40, z: 0, h: 5}, {x: -40, z: 0, h: 10}, {x: 0, z: 40, h: -5}, {x: 0, z: -40, h: 0}];
+            
+            sideCoords.forEach(function(pos) {
+                const sideMesh = new THREE.Mesh(new THREE.BoxGeometry(15, 3, 15), matVoid); 
+                sideMesh.position.set(pos.x, MAP_Y + pos.h, pos.z); 
+                scene.add(sideMesh); 
+                blocks.push(sideMesh);
+
+                const spawner = new THREE.Mesh(new THREE.BoxGeometry(4,4,4), matBedrock); 
+                spawner.position.set(pos.x, MAP_Y + pos.h + 3.5, pos.z); 
+                scene.add(spawner); 
+                blocks.push(spawner); 
+                
+                const fire = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), matCrystalGlow); 
+                fire.position.set(0, 2.5, 0); 
+                spawner.add(fire);
+            });
+
+            const voidBridges = [
+                {x: 25, y: 2.5, z: 0, w: 25, d: 8}, 
+                {x: -25, y: 5, z: 0, w: 25, d: 8},
+                {x: 0, y: -2.5, z: 25, w: 8, d: 25}, 
+                {x: 0, y: 0, z: -25, w: 8, d: 25}
+            ];
+            voidBridges.forEach(function(pos) {
+                const bridge = new THREE.Mesh(new THREE.BoxGeometry(pos.w, 2, pos.d), matVoid);
+                bridge.position.set(pos.x, MAP_Y + pos.y, pos.z); 
+                scene.add(bridge); 
+                blocks.push(bridge);
+            });
+        }
+    }
+
+    window.updateConfigUI = function() {
+        document.getElementById('val-p-hp').innerText = document.getElementById('conf-p-hp').value;
+        document.getElementById('val-p-reach').innerText = document.getElementById('conf-p-reach').value;
+        document.getElementById('val-p-spd').innerText = document.getElementById('conf-p-spd').value;
+        
+        document.getElementById('val-p-gems').innerText = document.getElementById('conf-p-gems').value;
+        document.getElementById('val-p-totems').innerText = document.getElementById('conf-p-totems').value;
+        document.getElementById('val-p-dmg').innerText = document.getElementById('conf-p-dmg').value;
+        
+        document.getElementById('val-e-count').innerText = document.getElementById('conf-e-count').value;
+        document.getElementById('val-e-size').innerText = document.getElementById('conf-e-size').value;
+        document.getElementById('val-e-hp').innerText = document.getElementById('conf-e-hp').value;
+        
+        document.getElementById('val-e-dmg').innerText = document.getElementById('conf-e-dmg').value;
+        document.getElementById('val-e-spd').innerText = document.getElementById('conf-e-spd').value;
+        document.getElementById('val-e-armor').innerText = document.getElementById('conf-e-armor').value;
+    };
+
+    function applyCustomConfig(isStart) {
+        baseMaxHearts = parseInt(document.getElementById('conf-p-hp').value);
+        configPlayerReachMult = parseFloat(document.getElementById('conf-p-reach').value);
+        configPlayerSpeedMult = parseInt(document.getElementById('conf-p-spd').value) / 100.0;
+        bonusDamage = parseInt(document.getElementById('conf-p-dmg').value);
+        
+        if (isStart) {
+            gems = parseInt(document.getElementById('conf-p-gems').value);
+            totems = parseInt(document.getElementById('conf-p-totems').value);
+            playerHealth = baseMaxHearts * HP_SCALE; 
+            playerShield = 0;
+            bread = 0; goldenApples = 4; enchantedApples = 0; corn = 0; plum = 0;
+            sweetBerries = 0; honeyBottles = 0; carrots = 0; potatoes = 0; stews = 0; beefs = 0; gcarrots = 0;
+            potions = { speed: 0, strength: 0, voidImmune: 0, invis: 0, regen: 0 };
+            activeEffects = { speed: 0, extremeSpeed: 0, jumpBoost: 0, strength: 0, voidImmune: 0, invis: 0, regen: 0, resistance: 0, resistanceAmt: 0 };
+            updateFoodUI();
+        }
+        
+        configEnemyCountMult = parseFloat(document.getElementById('conf-e-count').value);
+        configEnemySizeMult = parseInt(document.getElementById('conf-e-size').value) / 100.0;
+        configEnemyHpMult = parseInt(document.getElementById('conf-e-hp').value) / 100.0;
+        configEnemyDmgMult = parseFloat(document.getElementById('conf-e-dmg').value);
+        configEnemySpeedMult = parseInt(document.getElementById('conf-e-spd').value) / 100.0;
+        configEnemyArmorChance = parseInt(document.getElementById('conf-e-armor').value) / 100.0;
+        
+        updatePlayerHealthUI();
+    }
+
+    function openMidGameShop() {
+        document.exitPointerLock(); 
+        document.getElementById('blocker').style.display = 'flex';
+        document.getElementById('shop-menu').style.display = 'block'; 
+        document.getElementById('next-wave-btn').style.display = 'none';
+        document.getElementById('resume-shop-btn').style.display = 'block'; 
+        document.getElementById('start-menu').style.display = 'none';
+        document.getElementById('game-over-menu').style.display = 'none'; 
+        document.getElementById('pause-menu').style.display = 'none';
+        
+        const grid = document.querySelector('.upgrade-grid'); 
+        if(grid) { 
+            grid.style.opacity = '1'; 
+            grid.style.pointerEvents = 'auto'; 
+        }
+        updateShopUI();
+    }
+
+    function returnToMainMenu() {
+        for(let e of enemies) scene.remove(e.mesh); 
+        for(let p of enemyProjectiles) scene.remove(p.mesh);
+        for(let p of particles) scene.remove(p.mesh); 
+        for(let ht of hitTexts) scene.remove(ht.mesh);
+        for (let i = blocks.length - 1; i >= 0; i--) { 
+            if (blocks[i].isTemporary) { scene.remove(blocks[i]); blocks.splice(i, 1); } 
+        }
+        enemies = []; enemyProjectiles = []; particles = []; hitTexts = [];
+        stats = { sharpness: 0, crit: 0, health: 0, armorIndex: 0, swordTierIndex: 0, speed: 0, elytraSpeed: 0, jump: 0, lifesteal: 0, frost: 0, resist: 0, lightningStrike: 0 };
+        wave = 0; gems = 0; totems = 0; bread=0; goldenApples=4; enchantedApples=0; corn=0; plum=0; sweetBerries=0; honeyBottles=0; carrots=0; potatoes=0; stews=0; beefs=0; gcarrots=0;
+        isGameActive = false; isCreative = false; 
+        document.getElementById('mode-hud').innerText = "SURVIVAL";
+        camera.position.set(0, 100, 0); 
+        velocity.set(0, 0, 0);
+        document.getElementById('game-over-menu').style.display = 'none'; 
+        document.getElementById('shop-menu').style.display = 'none'; 
+        document.getElementById('pause-menu').style.display = 'none';
+        document.getElementById('blocker').style.display = 'flex'; 
+        document.getElementById('start-menu').style.display = 'block'; 
+        document.getElementById('start-game-btn').style.display = 'block'; 
+        document.getElementById('resume-settings-btn').style.display = 'none';
+        updateHUD(); updateFoodUI(); updateShopUI(); 
+    }
+
+    function restartSameSettings() {
+        for(let e of enemies) scene.remove(e.mesh); 
+        for(let p of enemyProjectiles) scene.remove(p.mesh);
+        for(let p of particles) scene.remove(p.mesh); 
+        for(let ht of hitTexts) scene.remove(ht.mesh);
+        for (let i = blocks.length - 1; i >= 0; i--) { 
+            if (blocks[i].isTemporary) { scene.remove(blocks[i]); blocks.splice(i, 1); } 
+        }
+        enemies = []; enemyProjectiles = []; particles = []; hitTexts = [];
+        stats = { sharpness: 0, crit: 0, health: 0, armorIndex: 0, swordTierIndex: 0, speed: 0, elytraSpeed: 0, jump: 0, lifesteal: 0, frost: 0, resist: 0, lightningStrike: 0 };
+        wave = 0; 
+        applyCustomConfig(true); 
+        document.getElementById('game-over-menu').style.display = 'none';
+        camera.position.set(0, 100, 0); 
+        velocity.set(0, 0, 0);
+        isGameActive = true; 
+        buildMap(); 
+        nextWave(); 
+        document.body.requestPointerLock();
+    }
+
+    function switchWeapon(index) {
+        currentWeapon = index;
+        isEating = false; 
+        document.getElementById('eat-progress-container').style.display = 'none';
+        
+        ['slot-sword', 'slot-mace', 'slot-spear', 'slot-bread', 'slot-gapple', 'slot-egapple', 'slot-corn', 'slot-plum', 'slot-berries', 'slot-honey', 'slot-carrot', 'slot-potato', 'slot-stew', 'slot-beef', 'slot-gcarrot'].forEach(function(id) {
+            let el = document.getElementById(id);
+            if(el) el.classList.remove('active');
+        });
+
+        if (currentWeapon === 0) {
+            swordMesh.visible = true; maceMesh.visible = false; spearMesh.visible = false;
+            document.getElementById('slot-sword').classList.add('active');
+        } else if (currentWeapon === 1) {
+            swordMesh.visible = false; maceMesh.visible = true; spearMesh.visible = false;
+            document.getElementById('slot-mace').classList.add('active');
+        } else if (currentWeapon === 2) {
+            swordMesh.visible = false; maceMesh.visible = false; spearMesh.visible = true;
+            document.getElementById('slot-spear').classList.add('active');
+        } else if (currentWeapon === 3) {
+            swordMesh.visible = false; maceMesh.visible = false; spearMesh.visible = false;
+            document.getElementById('slot-bread').classList.add('active');
+        } else if (currentWeapon === 4) {
+            swordMesh.visible = false; maceMesh.visible = false; spearMesh.visible = false;
+            document.getElementById('slot-gapple').classList.add('active');
+        } else if (currentWeapon === 5) {
+            swordMesh.visible = false; maceMesh.visible = false; spearMesh.visible = false;
+            document.getElementById('slot-egapple').classList.add('active');
+        } else if (currentWeapon === 6) {
+            swordMesh.visible = false; maceMesh.visible = false; spearMesh.visible = false;
+            document.getElementById('slot-corn').classList.add('active');
+        } else if (currentWeapon === 7) {
+            swordMesh.visible = false; maceMesh.visible = false; spearMesh.visible = false;
+            document.getElementById('slot-plum').classList.add('active');
+        } else if (currentWeapon === 8) {
+            swordMesh.visible = false; maceMesh.visible = false; spearMesh.visible = false;
+            document.getElementById('slot-berries').classList.add('active');
+        } else if (currentWeapon === 9) {
+            swordMesh.visible = false; maceMesh.visible = false; spearMesh.visible = false;
+            document.getElementById('slot-honey').classList.add('active');
+        } else if (currentWeapon === 10) {
+            swordMesh.visible = false; maceMesh.visible = false; spearMesh.visible = false;
+            document.getElementById('slot-carrot').classList.add('active');
+        } else if (currentWeapon === 11) {
+            swordMesh.visible = false; maceMesh.visible = false; spearMesh.visible = false;
+            document.getElementById('slot-potato').classList.add('active');
+        } else if (currentWeapon === 12) {
+            swordMesh.visible = false; maceMesh.visible = false; spearMesh.visible = false;
+            document.getElementById('slot-stew').classList.add('active');
+        } else if (currentWeapon === 13) {
+            swordMesh.visible = false; maceMesh.visible = false; spearMesh.visible = false;
+            document.getElementById('slot-beef').classList.add('active');
+        } else if (currentWeapon === 14) {
+            swordMesh.visible = false; maceMesh.visible = false; spearMesh.visible = false;
+            document.getElementById('slot-gcarrot').classList.add('active');
+        }
+    }
+    
+    function updateHUD() {
+        document.getElementById('wave-counter').innerText = "Wave: " + wave;
+        document.getElementById('gem-counter').innerText = "💎 " + gems;
+        document.getElementById('totem-counter').innerText = "🗿 " + totems;
+        document.getElementById('enemy-counter').innerText = "Enemies: " + enemies.length;
+        
+        const currentArmor = ARMOR_TIERS[stats.armorIndex]; 
+        document.getElementById('armor-hud-val').innerText = currentArmor.name + " (-" + (currentArmor.reduction * 100) + "%)";
+        if(stats.armorIndex > 0) document.getElementById('armor-status-slot').style.opacity = "1";
+    }
+
+    function nextWave() {
+        wave++; 
+        document.getElementById('shop-menu').style.display = 'none'; 
+        document.getElementById('wave-announce').innerText = "WAVE " + wave; 
+        document.getElementById('wave-announce').style.display = 'block';
+        
+        setTimeout(function() { document.getElementById('wave-announce').style.display = 'none'; }, 2000);
+        updateHUD();
+        
+        let baseCount = 1 + Math.floor((wave - 1) / 5); 
+        let count = Math.max(1, Math.round(baseCount * configEnemyCountMult));
+        
+        for(let i=0; i<count; i++) spawnEnemy(); 
+        updateHUD(); 
+        document.body.requestPointerLock();
+    }
+
+    function getRandomSpawnPos() {
+        let spawnLocations = [];
+        if (currentMapType === 'sky') spawnLocations = [{x: 12, z: 0}, {x: -12, z: 0}, {x: 0, z: 12}, {x: 0, z: -12}, {x: 8, z: 8}, {x: -8, z: -8}];
+        else if (currentMapType === 'magma') spawnLocations = [{x: 45, z: 45}, {x: -45, z: 45}, {x: 45, z: -45}, {x: -45, z: -45}];
+        else if (currentMapType === 'crystal') spawnLocations = [{x: 45, z: 0}, {x: -45, z: 0}, {x: 0, z: 45}, {x: 0, z: -45}, {x: 50, z: 50}, {x: -50, z: -50}];
+        else if (currentMapType === 'void') spawnLocations = [{x: 40, z: 0}, {x: -40, z: 0}, {x: 0, z: 40}, {x: 0, z: -40}];
+        
+        const r = spawnLocations[Math.floor(Math.random() * spawnLocations.length)] || {x:0, z:0};
+        return { x: r.x + (Math.random() - 0.5) * 6, z: r.z + (Math.random() - 0.5) * 6 };
+    }
+
+    function spawnEnemy(forceType) {
+        let typeKey = "defender"; 
+        if (forceType) {
+            typeKey = forceType;
+        } else {
+            const rand = Math.random();
+            if (rand < configSpawnPerf) typeKey = "perfect";
+            else if (rand < configSpawnPerf + configSpawnAtt) typeKey = "attacker";
+            else if (rand < configSpawnPerf + configSpawnAtt + configSpawnDef) typeKey = "defender";
+            else if (rand < configSpawnPerf + configSpawnAtt + configSpawnDef + configSpawnTitan) typeKey = "titan";
+            else { typeKey = "ghost"; }
+        }
+
+        const typeData = MOB_TYPES[typeKey]; 
+        const sz = (typeData.sizeMult || 1.0) * configEnemySizeMult;
+        const w = 0.8 * sz; 
+        const h = 1.8 * sz;
+        
+        let matColor = typeData.color;
+        const meshMat = matEnemy.clone();
+        if(typeKey === 'ghost') {
+            meshMat.transparent = true; meshMat.opacity = 0.5;
+        }
+        
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), meshMat); 
+        mesh.material.color.setHex(matColor);
+        
+        let enemyArmorTier = 0;
+        if (Math.random() < configEnemyArmorChance) {
+            let rand = Math.random() * 100;
+            if (rand < 35) enemyArmorTier = 1; else if (rand < 60) enemyArmorTier = 2; 
+            else if (rand < 75) enemyArmorTier = 3; else if (rand < 85) enemyArmorTier = 4; 
+            else if (rand < 92) enemyArmorTier = 5; else if (rand < 96) enemyArmorTier = 6; 
+            else if (rand < 98.5) enemyArmorTier = 7; else if (rand < 99.5) enemyArmorTier = 8; 
+            else if (rand < 99.8) enemyArmorTier = 9; else enemyArmorTier = 10;
+        }
+        
+        let enemyWeaponTier = 0;
+        if (Math.random() < 0.2) {
+            let rand = Math.random() * 100;
+            if (rand < 35) enemyWeaponTier = 1; else if (rand < 60) enemyWeaponTier = 2; 
+            else if (rand < 75) enemyWeaponTier = 3; else if (rand < 85) enemyWeaponTier = 4; 
+            else if (rand < 92) enemyWeaponTier = 5; else if (rand < 96) enemyWeaponTier = 6; 
+            else if (rand < 98.5) enemyWeaponTier = 7; else if (rand < 99.5) enemyWeaponTier = 8; 
+            else if (rand < 99.8) enemyWeaponTier = 9; else enemyWeaponTier = 10;
+        }
+
+        const armorColors = [null, 0x8b5a2b, 0x888888, 0xe0e0e0, 0xffd700, 0x2ecc71, 0x00ffff, 0x9b59b6, 0x1a1a1a, 0x333333, 0xe0115f, 0x0f52ba];
+        let finalReduction = typeData.reduction || 0;
+
+        if (enemyArmorTier > 0) { 
+            const armorMesh = new THREE.Mesh(new THREE.BoxGeometry(w * 1.1, h * 1.05, w * 1.1), new THREE.MeshLambertMaterial({color: armorColors[enemyArmorTier], transparent: true, opacity: 0.7})); 
+            mesh.add(armorMesh); 
+            finalReduction = Math.min(0.90, finalReduction + ARMOR_TIERS[enemyArmorTier].reduction); 
+        }
+
+        const armorName = enemyArmorTier > 0 ? ARMOR_TIERS[enemyArmorTier].name : "None"; 
+        const reductPct = Math.round(finalReduction * 100); 
+        const armorTextStr = "Armor: " + armorName + " (-" + reductPct + "%)";
+        
+        const weaponName = enemyWeaponTier > 0 ? WEAPON_TIERS[enemyWeaponTier].name : "None"; 
+        const totalRawDmg = Math.round(typeData.baseMelee * 2 * configEnemyDmgMult * (1.0 + WEAPON_TIERS[enemyWeaponTier].bonus)); 
+        const weaponTextStr = "Sword: " + weaponName + " (" + totalRawDmg + " Dmg)";
+
+        const txtCanvas = document.createElement('canvas'); 
+        txtCanvas.width = 600; 
+        txtCanvas.height = 256; 
+        const ctx = txtCanvas.getContext('2d'); 
+        ctx.font = "bold 44px Courier New"; 
+        ctx.textAlign = "center"; 
+        ctx.textBaseline = "middle"; 
+        ctx.fillStyle = "black"; 
+        ctx.strokeStyle = "white"; 
+        ctx.lineWidth = 4; 
+        ctx.strokeText(armorTextStr, 300, 80); 
+        ctx.fillText(armorTextStr, 300, 80); 
+        ctx.strokeText(weaponTextStr, 300, 176); 
+        ctx.fillText(weaponTextStr, 300, 176);
+        
+        const txtSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(txtCanvas), transparent: true })); 
+        txtSprite.position.y = 0.6 * sz; 
+        txtSprite.scale.set(4, 1.7, 1);
+
+        const barGroup = new THREE.Group(); 
+        const bg = new THREE.Mesh(new THREE.PlaneGeometry(1.25 * w, 0.15 * sz), new THREE.MeshBasicMaterial({ color: 0x000000 })); 
+        const fgGeo = new THREE.PlaneGeometry(1.25 * w, 0.15 * sz); 
+        fgGeo.translate((1.25 * w) / 2, 0, 0); 
+        const fg = new THREE.Mesh(fgGeo, new THREE.MeshBasicMaterial({ color: 0xff0000 })); 
+        fg.position.set(-(1.25 * w) / 2, 0, 0.01); 
+        barGroup.add(bg); 
+        barGroup.add(fg); 
+        barGroup.add(txtSprite); 
+        barGroup.position.y = h + (0.4 * sz); 
+        mesh.add(barGroup);
+
+        let x, z; 
+        do { 
+            const spawnData = getRandomSpawnPos(); 
+            x = spawnData.x; 
+            z = spawnData.z; 
+        } while (Math.abs(x - camera.position.x) < 10 && Math.abs(z - camera.position.z) < 10);
+        
+        const spawnY = getGroundY(new THREE.Vector3(x, 100, z)) + (h / 2); 
+        mesh.position.set(x, spawnY, z); 
+        scene.add(mesh);
+        
+        const maxHP = (typeData.baseHearts * HP_SCALE) * configEnemyHpMult; 
+        const meleeDmg = (typeData.baseMelee * 2) * configEnemyDmgMult * (1.0 + WEAPON_TIERS[enemyWeaponTier].bonus); 
+        const rangedDmg = (typeData.baseRangedDmg || 0) * configEnemyDmgMult; 
+        const finalSpeed = ENEMY_BASE_SPEED * configEnemySpeedMult * (typeData.speedMult || 1.0);
+
+        enemies.push({
+            mesh: mesh, type: typeKey, health: maxHP, maxHealth: maxHP, velocity: new THREE.Vector3(), speed: finalSpeed, damage: meleeDmg, reduction: finalReduction, 
+            hasRanged: typeData.hasRanged, rangedDmg: rangedDmg, rangedCd: typeData.rangedCd, lastShot: 0,
+            width: w, height: h, fireTimer: 0, lastFireTick: 0, aiStrafeDir: 0, aiStrafeTimer: 0, lastAttackTime: 0, bar: fg, frostTimer: 0, armorTier: enemyArmorTier, weaponTier: enemyWeaponTier
+        });
+    }
+
+    window.buyUpgrade = function(type) {
+        if (shopSafetyLock) return; 
+        const data = UPGRADES[type]; 
+        const currentLvl = stats[type];
+        
+        if (currentLvl >= data.max) return; 
+        const cost = data.costs[currentLvl];
+        
+        if (isCreative || gems >= cost) { 
+            if (!isCreative) gems -= cost; 
+            stats[type]++; 
+            if (type === 'health') updatePlayerHealthUI(); 
+            updateHUD(); 
+            updateShopUI(); 
+        } 
+    };
+
+    window.buySwordTierUpgrade = function() {
+        if (shopSafetyLock) return; 
+        const currentIdx = stats.swordTierIndex; 
+        if (currentIdx >= SWORD_TIERS.length - 1) return;
+        
+        const nextTier = SWORD_TIERS[currentIdx + 1]; 
+        if (isCreative || gems >= nextTier.cost) { 
+            if (!isCreative) gems -= nextTier.cost; 
+            stats.swordTierIndex++; 
+            if (swordMesh && swordMesh.material) swordMesh.material.color.setHex(nextTier.color); 
+            updateHUD(); 
+            updateShopUI(); 
+        } 
+    };
+
+    window.buyArmorUpgrade = function() {
+        if (shopSafetyLock) return; 
+        const currentIdx = stats.armorIndex; 
+        if (currentIdx >= ARMOR_TIERS.length - 1) return;
+        
+        const nextTier = ARMOR_TIERS[currentIdx + 1]; 
+        if (isCreative || gems >= nextTier.cost) { 
+            if (!isCreative) gems -= nextTier.cost; 
+            stats.armorIndex++; 
+            updateHUD(); 
+            updateShopUI(); 
+        } 
+    };
+
+    window.buyFood = function(type) {
+        if (shopSafetyLock) return;
+        let cost = 0;
+        if (type === 'bread') cost = 5;
+        if (type === 'gapple') cost = 10;
+        if (type === 'egapple') cost = 50;
+        if (type === 'corn') cost = 20;
+        if (type === 'plum') cost = 15;
+        if (type === 'berries') cost = 10;
+        if (type === 'honey') cost = 15;
+        if (type === 'carrot') cost = 5;
+        if (type === 'potato') cost = 10;
+        if (type === 'stew') cost = 15;
+        if (type === 'beef') cost = 20;
+        if (type === 'gcarrot') cost = 30;
+        if (type === 'totem') cost = 400;
+
+        if (isCreative || gems >= cost) {
+            if (!isCreative) gems -= cost;
+            if (type === 'bread') bread++;
+            if (type === 'gapple') goldenApples++;
+            if (type === 'egapple') enchantedApples++;
+            if (type === 'corn') corn++;
+            if (type === 'plum') plum++;
+            if (type === 'berries') sweetBerries++;
+            if (type === 'honey') honeyBottles++;
+            if (type === 'carrot') carrots++;
+            if (type === 'potato') potatoes++;
+            if (type === 'stew') stews++;
+            if (type === 'beef') beefs++;
+            if (type === 'gcarrot') gcarrots++;
+            if (type === 'totem') totems++;
+            
+            updateFoodUI(); updateHUD(); updateShopUI();
+        }
+    };
+
+    window.buyPotion = function(type) {
+        if (shopSafetyLock) return; 
+        if (isCreative || gems >= 60) { 
+            if (!isCreative) gems -= 60; 
+            potions[type]++; 
+            updateFoodUI(); updateHUD(); updateShopUI(); 
+        } 
+    };
+
+    function updateShopUI() {
+        document.getElementById('shop-gems').innerText = "💎 Gems: " + gems;
+        
+        Object.keys(UPGRADES).forEach(function(type) {
+            const data = UPGRADES[type]; 
+            const currentLvl = stats[type]; 
+            const card = document.getElementById('card-' + type); 
+            if(!card) return;
+            
+            const lvlLabel = document.getElementById('lvl-' + type); 
+            const costLabel = document.getElementById('cost-' + type); 
+            const descLabel = document.querySelector('#card-' + type + ' .upgrade-desc');
+            lvlLabel.innerText = "Lvl " + currentLvl + "/" + data.max;
+            
+            if (currentLvl >= data.max) { 
+                costLabel.innerText = "MAXED"; 
+                costLabel.style.color = "#888"; 
+                if(data.desc) {
+                    descLabel.innerText = "Max: " + data.desc(currentLvl-1).replace("Next: ", ""); 
+                }
+            } else { 
+                const nextCost = data.costs[currentLvl]; 
+                costLabel.innerText = nextCost + " Gems"; 
+                costLabel.style.color = (isCreative || gems >= nextCost) ? "#55ffff" : "#ff5555"; 
+                if(data.desc) {
+                    descLabel.innerText = data.desc(currentLvl); 
+                }
+                if (type === 'health') descLabel.innerText = "Next: " + (baseMaxHearts + data.values[currentLvl]) + " Hearts"; 
+            }
+        });
+
+        const currentSwordIdx = stats.swordTierIndex; 
+        const swordCard = document.getElementById('card-swordTier'); 
+        const swordLvlLabel = document.getElementById('lvl-swordTier'); 
+        const swordCostLabel = document.getElementById('cost-swordTier'); 
+        const swordDescLabel = document.querySelector('#card-swordTier .upgrade-desc'); 
+        const currentSwordTier = SWORD_TIERS[currentSwordIdx]; 
+        
+        swordLvlLabel.innerText = currentSwordTier.name;
+        if (currentSwordIdx >= SWORD_TIERS.length - 1) { 
+            swordCostLabel.innerText = "MAXED"; 
+            swordCostLabel.style.color = "#888"; 
+            swordDescLabel.innerText = "+7.0 Total Dmg"; 
+        } else { 
+            const nextSwordTier = SWORD_TIERS[currentSwordIdx + 1]; 
+            swordCostLabel.innerText = nextSwordTier.cost + " Gems"; 
+            swordDescLabel.innerText = "Next: " + nextSwordTier.name + " (+" + nextSwordTier.bonus + " Dmg)"; 
+            swordCostLabel.style.color = (isCreative || gems >= nextSwordTier.cost) ? "#55ffff" : "#ff5555"; 
+        }
+
+        const currentArmorIdx = stats.armorIndex; 
+        const armorCard = document.getElementById('card-armor'); 
+        const armorLvlLabel = document.getElementById('lvl-armor'); 
+        const armorCostLabel = document.getElementById('cost-armor'); 
+        const armorDescLabel = document.getElementById('desc-armor'); 
+        const currentTier = ARMOR_TIERS[currentArmorIdx]; 
+        
+        armorLvlLabel.innerText = currentTier.name;
+        if (currentArmorIdx >= ARMOR_TIERS.length - 1) { 
+            armorCostLabel.innerText = "MAXED"; 
+            armorCostLabel.style.color = "#888"; 
+            armorDescLabel.innerText = "Reduces Dmg 90%"; 
+        } else { 
+            const nextTier = ARMOR_TIERS[currentArmorIdx + 1]; 
+            armorCostLabel.innerText = nextTier.cost + " Gems"; 
+            armorDescLabel.innerText = "Next: " + nextTier.name + " (" + (nextTier.reduction * 100) + "%)"; 
+            armorCostLabel.style.color = (isCreative || gems >= nextTier.cost) ? "#55ffff" : "#ff5555"; 
+        }
+
+        document.querySelectorAll('.upgrade-card').forEach(function(card) {
+            let costElement = card.querySelector('.upgrade-cost');
+            if(costElement) {
+                let costText = costElement.innerText;
+                if(costText.includes("MAXED")) {
+                    card.classList.add('disabled');
+                } else if(costText.includes("Gems")) {
+                    let cost = parseInt(costText);
+                    if(gems >= cost || isCreative) {
+                        card.classList.remove('disabled');
+                    } else {
+                        card.classList.add('disabled');
+                    }
+                }
+            }
+        });
+    }
+
+    function showShop() {
+        document.exitPointerLock(); 
+        document.getElementById('blocker').style.display = 'flex'; 
+        document.getElementById('shop-menu').style.display = 'block'; 
+        document.getElementById('next-wave-btn').style.display = 'block'; 
+        document.getElementById('resume-shop-btn').style.display = 'none';
+        
+        for (let i = blocks.length - 1; i >= 0; i--) { 
+            if (blocks[i].isTemporary) { scene.remove(blocks[i]); blocks.splice(i, 1); } 
+        }
+        
+        shopSafetyLock = true; 
+        const grid = document.querySelector('.upgrade-grid'); 
+        grid.style.opacity = '0.3'; 
+        grid.style.pointerEvents = 'none'; 
+        
+        const btn = document.getElementById('next-wave-btn'); 
+        btn.disabled = true; 
+        btn.innerText = "WAIT...";
+        
+        setTimeout(function() { 
+            shopSafetyLock = false; 
+            grid.style.opacity = '1'; 
+            grid.style.pointerEvents = 'auto'; 
+            btn.disabled = false; 
+            btn.innerText = "START NEXT WAVE"; 
+        }, 1500); 
+        
+        updateShopUI();
+    }
+    
+    function toggleElytra() { 
+        if (elytraActive) { 
+            elytraActive = false; 
+            document.getElementById('slot-elytra').classList.remove('active'); 
+        } else { 
+            elytraActive = true; 
+            document.getElementById('slot-elytra').classList.add('active'); 
+        } 
+    }
+
+    function placeBlock() {
+        raycaster.setFromCamera(new THREE.Vector2(0,0), camera); 
+        const targets = [scene.children.find(function(c){return c.name==="ground";}), ...blocks].filter(function(b) { return b !== undefined; }); 
+        const intersects = raycaster.intersectObjects(targets);
+        
+        if(intersects.length > 0 && intersects[0].distance < (PLAYER_REACH * configPlayerReachMult) + 3) {
+            const p = intersects[0].point.clone().add(intersects[0].face.normal).divideScalar(BLOCK_SIZE).floor().multiplyScalar(BLOCK_SIZE).addScalar(BLOCK_SIZE/2);
+            const b = new THREE.Mesh(new THREE.BoxGeometry(1,1,1), matCobweb); 
+            b.position.copy(p); 
+            b.isCobweb = true; 
+            b.isTemporary = true; 
+            scene.add(b); 
+            blocks.push(b);
+        }
+    }
+
+    function performAction() { 
+        if (currentWeapon === 0) performSwordAttack(); 
+        else if (currentWeapon === 1) performMaceAttack(); 
+    }
+
+    function performSwordAttack() {
+        const now = performance.now(); 
+        if (now - lastSwordAttackTime < baseSwordCooldown) return; 
+        if (swordSwinging) return;
+        
+        swordSwinging = true; 
+        lastSwordAttackTime = now;
+        
+        const startRot = swordMesh.rotation.x; 
+        const endRot = -Math.PI / 1.5; 
+        let startTime = performance.now(); 
+        const swingDuration = Math.min(150, baseSwordCooldown); 
+        
+        function swing() {
+            const p = (performance.now() - startTime) / swingDuration;
+            if (p < 0.5) { swordMesh.rotation.x = startRot + (endRot - startRot) * (p*2); }
+            else if (p < 1) { swordMesh.rotation.x = endRot - (endRot - startRot) * ((p-0.5)*2); }
+            else { swordMesh.rotation.x = startRot; swordSwinging = false; return; }
+            requestAnimationFrame(swing);
+        }
+        swing();
+
+        const isCrit = !canJump && velocity.y < 0; 
+        raycaster.setFromCamera(new THREE.Vector2(0,0), camera); 
+        const reach = (PLAYER_REACH * configPlayerReachMult) + 1.0; 
+        const camDir = new THREE.Vector3(); 
+        camera.getWorldDirection(camDir);
+        
+        for (let i = enemyProjectiles.length - 1; i >= 0; i--) { 
+            let p = enemyProjectiles[i]; 
+            const dist = p.mesh.position.distanceTo(camera.position); 
+            if (dist < reach) { 
+                const toProj = p.mesh.position.clone().sub(camera.position).normalize(); 
+                if (camDir.dot(toProj) > 0.8) { 
+                    scene.remove(p.mesh); 
+                    enemyProjectiles.splice(i, 1); 
+                    if (p.source && enemies.includes(p.source)) damageEnemy(p.source, false, true); 
+                    return; 
+                } 
+            } 
+        }
+        
+        const intersects = raycaster.intersectObjects(enemies.map(function(e){return e.mesh;})); 
+        if (intersects.length > 0 && intersects[0].distance < (PLAYER_REACH * configPlayerReachMult)) { 
+            const hitMesh = intersects[0].object; 
+            const enemyObj = enemies.find(function(e) { return e.mesh === hitMesh || e.mesh.children.includes(hitMesh); }); 
+            const finalEnemy = enemyObj || enemies.find(function(e) { return e.mesh === hitMesh.parent; }); 
+            if (finalEnemy) damageEnemy(finalEnemy, isCrit, false); 
+        }
+    }
+
+    function performMaceAttack() {
+        if (elytraActive) return;
+        const now = performance.now(); 
+        if (now - lastSwordAttackTime < baseSwordCooldown * 1.5) return; 
+        if (swordSwinging) return;
+        
+        swordSwinging = true; 
+        lastSwordAttackTime = now;
+        
+        const isSmash = fallDistanceForMace > 0.8; 
+        const activePlayerReach = PLAYER_REACH * configPlayerReachMult; 
+        const currentReach = isSmash ? activePlayerReach * 1.8 : activePlayerReach;
+        const startRot = maceMesh.rotation.x; 
+        const endRot = -Math.PI / 1.2; 
+        let startTime = performance.now(); 
+        const swingDuration = Math.min(250, baseSwordCooldown * 1.5); 
+        
+        function swing() {
+            const p = (performance.now() - startTime) / swingDuration;
+            if (p < 0.5) { maceMesh.rotation.x = startRot + (endRot - startRot) * (p*2); }
+            else if (p < 1) { maceMesh.rotation.x = endRot - (endRot - startRot) * ((p-0.5)*2); }
+            else { maceMesh.rotation.x = startRot; swordSwinging = false; return; }
+            requestAnimationFrame(swing);
+        }
+        swing();
+
+        raycaster.setFromCamera(new THREE.Vector2(0,0), camera); 
+        const reach = currentReach + 1.0; 
+        const camDir = new THREE.Vector3(); 
+        camera.getWorldDirection(camDir);
+        
+        for (let i = enemyProjectiles.length - 1; i >= 0; i--) { 
+            let p = enemyProjectiles[i]; 
+            const dist = p.mesh.position.distanceTo(camera.position); 
+            if (dist < reach) { 
+                const toProj = p.mesh.position.clone().sub(camera.position).normalize(); 
+                if (camDir.dot(toProj) > 0.8) { 
+                    scene.remove(p.mesh); 
+                    enemyProjectiles.splice(i, 1); 
+                    if (p.source && enemies.includes(p.source)) damageEnemy(p.source, false, true, false, true); 
+                    return; 
+                } 
+            } 
+        }
+        
+        const intersects = raycaster.intersectObjects(enemies.map(function(e){return e.mesh;})); 
+        let hitEnemy = null; 
+        if (intersects.length > 0 && intersects[0].distance < currentReach) { 
+            const hitMesh = intersects[0].object; 
+            const enemyObj = enemies.find(function(e) { return e.mesh === hitMesh || e.mesh.children.includes(hitMesh); }); 
+            hitEnemy = enemyObj || enemies.find(function(e) { return e.mesh === hitMesh.parent; }); 
+        }
+        
+        if (!hitEnemy && isSmash) { 
+            let minDist = currentReach + 0.75; 
+            for (let e of enemies) { 
+                let d = e.mesh.position.distanceTo(camera.position); 
+                if (d < minDist) { minDist = d; hitEnemy = e; } 
+            } 
+        }
+        if (hitEnemy) damageEnemy(hitEnemy, false, false, false, true);
+    }
+
+    function shootHomingProjectile(enemy) {
+        const isGreen = Math.random() < 0.01; 
+        const projColor = isGreen ? 0x00ff00 : 0x0000ff; 
+        const projDamage = isGreen ? (enemy.rangedDmg || 5) * 2 : (enemy.rangedDmg || 5);
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), new THREE.MeshBasicMaterial({color: projColor})); 
+        mesh.position.copy(enemy.mesh.position); 
+        mesh.position.y += 2.0; 
+        scene.add(mesh);
+        enemyProjectiles.push({ mesh: mesh, velocity: new THREE.Vector3(0,0,0), age: 0, damage: projDamage, source: enemy });
+    }
+
+    function damageEnemy(enemy, isCrit, isDeflect, isBow, isMace, isSpear) {
+        let dmg = 0; 
+        const now = performance.now(); 
+        let isSmash = isMace && (fallDistanceForMace > 0.8); 
+        let didDodge = false;
+        const enemyInWeb = getWebPenalty(enemy.mesh.position, false, enemy.width / 2, enemy.height);
+        
+        if (!isSmash && !isSpear && !isDeflect && !enemyInWeb && Math.random() < 0.66) { 
+            didDodge = true; 
+            const toEnemy = enemy.mesh.position.clone().sub(camera.position).normalize(); 
+            const sideDir = new THREE.Vector3(-toEnemy.z, 0, toEnemy.x).multiplyScalar(Math.random() > 0.5 ? 1 : -1); 
+            const dodgeDir = toEnemy.clone().add(sideDir).normalize();
+            enemy.velocity.x += dodgeDir.x * 20; 
+            enemy.velocity.z += dodgeDir.z * 20; 
+            enemy.velocity.y += 10; 
+        }
+        
+        if (isDeflect) { 
+            dmg = 2; 
+        } else if (isMace) {
+            dmg = 6 + bonusDamage; 
+            if (isSmash) { 
+                dmg += (Math.max(fallDistanceForMace, 1.5) * 10); 
+                velocity.y = 30; 
+                canJump = false; 
+                spawnSmashParticles(enemy.mesh.position); 
+            } else { 
+                spawnCritParticles(enemy.mesh.position); 
+            }
+        } else if (isSpear) {
+            dmg = 2 + bonusDamage + (velocity.length() * 0.2); 
+            spawnCritParticles(enemy.mesh.position);
+        } else {
+            const swordTierBonus = SWORD_TIERS[stats.swordTierIndex].bonus; 
+            dmg = 2 + (stats.sharpness * 0.5) + bonusDamage + swordTierBonus; 
+            if (isCrit) {
+                critStreak = (now - lastCritTime <= 700) ? Math.min(critStreak + 1, 5) : 1; 
+                lastCritTime = now; 
+                dmg += (1 + (stats.crit * 0.5));
+                let mult = (critStreak >= 2) ? 1.0 + (critStreak - 1) * 0.5 : 1.0; 
+                dmg *= mult; 
+                spawnCritParticles(enemy.mesh.position);
+            } else { 
+                critStreak = 0; 
+            }
+            
+            if (stats.frost > 0) { 
+                enemy.frostTimer = 3.0; 
+                spawnFrostBurst(enemy.mesh.position); 
+            }
+        }
+
+        if (activeEffects.strength > 0) dmg *= 1.20; 
+
+        if (enemy.reduction > 0) dmg *= (1.0 - enemy.reduction); 
+        if (didDodge) dmg *= 0.5;
+        if (stats.lightningStrike > 0 && Math.random() < (stats.lightningStrike * 0.05)) { 
+            dmg += 35; 
+            spawnBigLightningVisual(enemy.mesh.position); 
+        }
+        
+        enemy.health -= dmg; 
+        enemy.bar.scale.x = Math.max(0, enemy.health / enemy.maxHealth);
+        
+        if (!isDeflect && !didDodge) {
+            comboCount++; 
+            comboTimer = now + 2000; 
+            updateComboUI();
+            
+            const dir = new THREE.Vector3(); 
+            camera.getWorldDirection(dir);
+            let baseForce = (isCrit ? 15 : 8) / 1.5;
+            if (isMace) baseForce = isSmash ? 25 : 10;
+            if (isSpear) baseForce = 3; 
+            baseForce *= 2; 
+
+            const impulse = dir.clone().multiplyScalar(baseForce); 
+            impulse.y = Math.min(Math.abs(impulse.y) * 0.3, 2.5) + 0.5;
+            enemy.velocity.add(impulse);
+        }
+        
+        enemy.mesh.material.color.setHex(0xffffff); 
+        setTimeout(function() { 
+            if(enemy && enemy.type !== 'perfect') enemy.mesh.material.color.setHex(MOB_TYPES[enemy.type].color); 
+        }, 100);
+        
+        if (stats.lifesteal > 0 && !isDeflect && !didDodge && enemy.health > 0) {
+            let healthBonusVal = stats.health > 0 ? UPGRADES.health.values[stats.health - 1] : 0; 
+            const maxH = (baseMaxHearts + healthBonusVal) * HP_SCALE;
+            if (playerHealth < maxH) { 
+                playerHealth = Math.min(maxH, playerHealth + (stats.lifesteal * 0.5 * HP_SCALE)); 
+                spawnLifestealEssence(enemy.mesh.position); 
+                updatePlayerHealthUI(); 
+            }
+        }
+        
+        checkEnemyDeath(enemy);
+    }
+
+    function updateComboUI() {
+        const ct = document.getElementById('combo-text');
+        if (comboCount > 1) {
+            ct.innerText = comboCount + "x COMBO!"; 
+            ct.style.opacity = "1"; 
+            ct.style.transform = "translateY(-50%) scale(1.3)";
+            setTimeout(function() { ct.style.transform = "translateY(-50%) scale(1.0)"; }, 100);
+        }
+    }
+
+    function spawnBigLightningVisual(pos) {
+        const group = new THREE.Group(); 
+        const lMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.5, 45, 8), new THREE.MeshBasicMaterial({color: 0xffff00})); 
+        lMesh.position.y = 22.5; 
+        const coreMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.4, 45, 8), new THREE.MeshBasicMaterial({color: 0xffffff})); 
+        coreMesh.position.y = 22.5; 
+        group.add(lMesh); 
+        group.add(coreMesh); 
+        group.position.copy(pos); 
+        scene.add(group);
+        setTimeout(function() { scene.remove(group); }, 400); 
+    }
+
+    function checkEnemyDeath(enemy) {
+        if (enemy.health <= 0) {
+            scene.remove(enemy.mesh); 
+            enemies = enemies.filter(function(e){return e !== enemy;});
+            
+            if (enemy.type === 'perfect') gems += 50; 
+            else if (enemy.type === 'titan') gems += 30; 
+            else if (enemy.type === 'ghost') gems += 15; 
+            else if (enemy.type === 'attacker') gems += 10; 
+            else gems += 5; 
+            
+            gems += enemy.armorTier; 
+            gems += enemy.weaponTier;
+            
+            updateHUD(); 
+            const gemEl = document.getElementById('gem-counter'); 
+            gemEl.classList.remove('pop-anim'); 
+            void gemEl.offsetWidth; 
+            gemEl.classList.add('pop-anim');
+            
+            if (enemies.length === 0) { 
+                camera.position.set(0, 100, 0); 
+                velocity.set(0, 0, 0); 
+                showShop(); 
+            }
+        }
+    }
+
+    function showTotemPop() {
+        const tp = document.getElementById('totem-pop'); 
+        tp.style.transform = "translate(-50%, -50%) scale(2)"; 
+        tp.style.opacity = "1"; 
+        setTimeout(function() { 
+            tp.style.transform = "translate(-50%, -50%) scale(0)"; 
+            tp.style.opacity = "0"; 
+        }, 1000);
+    }
+
+    function damagePlayer(amount) {
+        if (isCreative) return; 
+        
+        let resistBuff = (activeEffects.resistance > 0) ? activeEffects.resistanceAmt : 0;
+        let totalResist = stats.resist > 0 ? [0.1, 0.2, 0.3, 0.4, 0.5][stats.resist - 1] : 0; 
+        let totalReduct = Math.min(1.0, ARMOR_TIERS[stats.armorIndex].reduction + totalResist + resistBuff); 
+        
+        let actualDamageHP = amount * (1.0 - totalReduct); 
+        let actualDamageHearts = actualDamageHP / HP_SCALE; 
+
+        if (playerShield > 0) {
+            if (playerShield >= actualDamageHearts) { 
+                playerShield -= actualDamageHearts; 
+                actualDamageHearts = 0; 
+            } else { 
+                actualDamageHearts -= playerShield; 
+                playerShield = 0; 
+            }
+        }
+
+        actualDamageHP = actualDamageHearts * HP_SCALE; 
+        playerHealth -= actualDamageHP; 
+        updatePlayerHealthUI();
+
+        if (playerHealth <= 0) {
+            if (totems > 0) {
+                totems--; 
+                updateHUD(); 
+                let healthBonusVal = stats.health > 0 ? UPGRADES.health.values[stats.health - 1] : 0;
+                playerHealth = ((baseMaxHearts + healthBonusVal) * HP_SCALE) / 2; 
+                updatePlayerHealthUI(); 
+                showTotemPop();
+            } else {
+                isGameActive = false; 
+                document.exitPointerLock(); 
+                document.getElementById('blocker').style.display = 'flex';
+                document.getElementById('game-over-menu').style.display = 'block'; 
+                document.getElementById('final-score').innerText = "You reached Wave " + wave;
+            }
+        }
+    }
+
+    function updatePlayerHealthUI() {
+        const currentHP = Math.ceil(playerHealth / HP_SCALE); 
+        let healthBonusVal = stats.health > 0 ? UPGRADES.health.values[stats.health - 1] : 0; 
+        const totalMaxHearts = baseMaxHearts + healthBonusVal;
+        
+        document.getElementById('health-bar-fill').style.width = Math.max(0, (currentHP / totalMaxHearts) * 100) + "%"; 
+        document.getElementById('health-text').innerText = currentHP + " / " + totalMaxHearts + " Hearts";
+        
+        document.getElementById('shield-bar-fill').style.width = Math.max(0, (playerShield / 80) * 100) + "%";
+        document.getElementById('shield-text').innerText = Math.ceil(playerShield) + " / 80 Shield";
+    }
+    
+    function spawnCritParticles(pos) { 
+        for(let i=0; i<8; i++) { 
+            const p = new THREE.Mesh(new THREE.BoxGeometry(0.15,0.15,0.15), new THREE.MeshBasicMaterial({color:0x55ffff})); 
+            p.position.copy(pos).add(new THREE.Vector3((Math.random()-.5),(Math.random()-.5)+1,(Math.random()-.5))); 
+            scene.add(p); 
+            particles.push({ mesh: p, vel: new THREE.Vector3((Math.random()-.5)*2, Math.random()*2, (Math.random()-.5)*2), life: 1 }); 
+        } 
+    }
+
+    function spawnSmashParticles(pos) { 
+        for(let i=0; i<15; i++) { 
+            const p = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.3,0.3), new THREE.MeshBasicMaterial({color:0xaaaaaa})); 
+            p.position.copy(pos); 
+            p.position.y = getGroundY(pos) + 0.2; 
+            scene.add(p); 
+            const angle = Math.random() * Math.PI * 2; 
+            const speed = 5 + Math.random() * 5; 
+            particles.push({ mesh: p, vel: new THREE.Vector3(Math.cos(angle)*speed, 2, Math.sin(angle)*speed), life: 1 }); 
+        } 
+    }
+
+    function spawnHealParticles(pos) { 
+        for(let i=0; i<5; i++) { 
+            const p = new THREE.Mesh(new THREE.BoxGeometry(0.2,0.2,0.2), new THREE.MeshBasicMaterial({color:0xff69b4})); 
+            p.position.copy(pos).add(new THREE.Vector3((Math.random()-.5),(Math.random()-.5),(Math.random()-.5))); 
+            scene.add(p); 
+            particles.push({ mesh: p, vel: new THREE.Vector3(0, 3, 0), life: 1.0 }); 
+        } 
+    }
+
+    function spawnFrostBurst(pos) { 
+        for(let i=0; i<10; i++) { 
+            const p = new THREE.Mesh(new THREE.BoxGeometry(0.2,0.2,0.2), new THREE.MeshBasicMaterial({color:0x55ffff})); 
+            p.position.copy(pos).add(new THREE.Vector3((Math.random()-.5),(Math.random()-.5)+1,(Math.random()-.5))); 
+            scene.add(p); 
+            const angle = Math.random() * Math.PI * 2; 
+            particles.push({ mesh: p, vel: new THREE.Vector3(Math.cos(angle)*4, Math.random()*2, Math.sin(angle)*4), life: 1.0 }); 
+        } 
+    }
+
+    function spawnLifestealEssence(pos) { 
+        for(let i=0; i<6; i++) { 
+            const p = new THREE.Mesh(new THREE.BoxGeometry(0.15,0.15,0.15), new THREE.MeshBasicMaterial({color:0xff0055})); 
+            p.position.copy(pos).add(new THREE.Vector3((Math.random()-.5),(Math.random()-.5)+1,(Math.random()-.5))); 
+            scene.add(p); 
+            particles.push({ mesh: p, vel: new THREE.Vector3((Math.random()-.5)*2, 2+Math.random()*3, (Math.random()-.5)*2), life: 1.5, target: camera }); 
+        } 
+    }
+
+    function getWebPenalty(pos, isPlayer, radius, height) {
+        radius = radius || 0.5;
+        height = height || 1.8;
+        for (let b of blocks) {
+            if (!b.isCobweb) continue;
+            if (pos.x + radius > b.position.x - 0.5 && pos.x - radius < b.position.x + 0.5 && pos.z + radius > b.position.z - 0.5 && pos.z - radius < b.position.z + 0.5) {
+                let headY = isPlayer ? pos.y : pos.y + height / 2; 
+                let feetY = isPlayer ? pos.y - height : pos.y - height / 2;
+                if (headY > b.position.y - 0.5 && feetY < b.position.y + 0.5) return true;
+            }
+        }
+        return false;
+    }
+
+    function getGroundY(pos) {
+        let y = -9999;
+        for (let b of blocks) {
+            if (b.isCobweb) continue; 
+            let w = b.geometry.parameters ? b.geometry.parameters.width : 1; 
+            let h = b.geometry.parameters ? b.geometry.parameters.height : 1; 
+            let d = b.geometry.parameters ? b.geometry.parameters.depth : 1;
+            
+            if (pos.x > b.position.x - w/2 && pos.x < b.position.x + w/2 && pos.z > b.position.z - d/2 && pos.z < b.position.z + d/2) {
+                if (b.position.y + h/2 > y && b.position.y - h/2 < pos.y + 1) y = b.position.y + h/2;
+            }
+        }
+        return y;
+    }
+    
+    function checkCol(pos) {
+        const r = 0.5;
+        if (Math.abs(pos.x) > 150 - r || Math.abs(pos.z) > 150 - r) return true;
+        for(let b of blocks) {
+            if (b.isCobweb || b.isWall) continue; 
+            let w = b.geometry.parameters ? b.geometry.parameters.width : 1; 
+            let h = b.geometry.parameters ? b.geometry.parameters.height : 1; 
+            let d = b.geometry.parameters ? b.geometry.parameters.depth : 1;
+            
+            if (pos.x > b.position.x - w/2 - r && 
+                pos.x < b.position.x + w/2 + r && 
+                pos.z > b.position.z - d/2 - r && 
+                pos.z < b.position.z + d/2 + r && 
+                pos.y - 1.4 < b.position.y + h/2 && 
+                pos.y + 0.2 > b.position.y - h/2) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        const time = performance.now(); 
+        
+        if (skyDome) { skyDome.rotation.y += 0.0005; }
+        
+        const delta = Math.min((time - prevTime) / 1000, 0.1); 
+        prevTime = time;
+
+        if (time > comboTimer && comboCount > 0) { 
+            comboCount = 0; 
+            document.getElementById('combo-text').style.opacity = "0"; 
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+            let p = particles[i]; 
+            p.life -= delta * 2; 
+            if(p.target) {
+                const toTarget = p.target.position.clone().sub(p.mesh.position).normalize();
+                p.vel.add(toTarget.multiplyScalar(delta * 20));
+            }
+            p.mesh.position.add(p.vel.clone().multiplyScalar(delta));
+            p.mesh.scale.setScalar(p.life); 
+            if(p.life <= 0) { scene.remove(p.mesh); particles.splice(i,1); }
+        }
+
+        for (let i = hitTexts.length - 1; i >= 0; i--) {
+            let ht = hitTexts[i]; 
+            ht.age += delta; 
+            ht.mesh.position.y += delta; 
+            ht.mesh.material.opacity = 1.0 - ht.age; 
+            if(ht.age >= 1.0) { scene.remove(ht.mesh); hitTexts.splice(i, 1); }
+        }
+
+        for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
+            let ep = enemyProjectiles[i]; 
+            ep.age += delta;
+            if (ep.age < 5.0 && activeEffects.invis <= 0) {
+                ep.velocity = camera.position.clone().sub(ep.mesh.position).normalize().multiplyScalar(15); 
+            }
+            ep.mesh.position.add(ep.velocity.clone().multiplyScalar(delta));
+            if (ep.mesh.position.distanceTo(camera.position) < 1.0) { 
+                damagePlayer(ep.damage); scene.remove(ep.mesh); enemyProjectiles.splice(i, 1); continue; 
+            }
+            if (ep.age > 10.0) { scene.remove(ep.mesh); enemyProjectiles.splice(i, 1); }
+        }
+
+        if (isGameActive && controlsEnabled) {
+            
+            let effectsHtml = "";
+            let anyEffect = false;
+            Object.keys(activeEffects).forEach(function(k) {
+                if (activeEffects[k] > 0) {
+                    activeEffects[k] -= delta;
+                    if (activeEffects[k] <= 0) activeEffects[k] = 0;
+                    else {
+                        anyEffect = true;
+                        let color = "#fff"; let name = k.toUpperCase();
+                        if(k==='speed') color = "#55ffff"; 
+                        if(k==='strength') color = "#ff5555";
+                        if(k==='voidImmune') { color = "#aa00aa"; name = "VOID IMMUNE"; }
+                        if(k==='invis') { color = "#aaaaaa"; name = "INVIS"; }
+                        if(k==='regen') color = "#ffaa00";
+                        if(k==='extremeSpeed') { color = "#ff0055"; name = "EXTREME SPEED"; }
+                        if(k==='jumpBoost') { color = "#ffaa00"; name = "JUMP BOOST"; }
+                        if(k==='resistance') { color = "#8888ff"; name = "RESISTANCE (" + Math.round(activeEffects.resistanceAmt * 100) + "%)"; }
+                        effectsHtml += "<div class='effect-badge' style='border-color:" + color + "'>" + name + " - " + Math.ceil(activeEffects[k]) + "s</div>";
+                    }
+                }
+            });
+            const ec = document.getElementById('active-effects-container');
+            if (anyEffect) { ec.innerHTML = effectsHtml; ec.style.display = "flex"; } 
+            else { ec.style.display = "none"; }
+
+            if (isEating && currentWeapon >= 3 && currentWeapon <= 14) {
+                eatProgress += delta;
+                document.getElementById('eat-progress-fill').style.width = (eatProgress / 0.75) * 100 + "%";
+                
+                if (eatProgress >= 0.75) {
+                    isEating = false; 
+                    document.getElementById('eat-progress-container').style.display = 'none';
+                    
+                    if (currentWeapon === 3 && bread > 0) { 
+                        if (playerShield < 10) playerShield = Math.min(10, playerShield + 10);
+                        bread--;
+                    } else if (currentWeapon === 4 && goldenApples > 0) { 
+                        if (playerShield < 20) playerShield = Math.min(20, playerShield + 20);
+                        activeEffects.resistance = 5.0;
+                        activeEffects.resistanceAmt = 0.20;
+                        goldenApples--;
+                    } else if (currentWeapon === 5 && enchantedApples > 0) { 
+                        if (playerShield < 80) playerShield = Math.min(80, playerShield + 80);
+                        activeEffects.resistance = 10.0;
+                        activeEffects.resistanceAmt = 0.25;
+                        activeEffects.regen = 10.0;
+                        activeEffects.speed = 20.0;
+                        activeEffects.strength = 20.0;
+                        enchantedApples--;
+                    } else if (currentWeapon === 6 && corn > 0) { 
+                        if (playerShield < 15) playerShield = Math.min(15, playerShield + 15);
+                        activeEffects.regen = 5.0;
+                        corn--;
+                    } else if (currentWeapon === 7 && plum > 0) { 
+                        if (playerShield < 10) playerShield = Math.min(10, playerShield + 10);
+                        activeEffects.regen = 1.0;
+                        activeEffects.strength = 8.0;
+                        plum--;
+                    } else if (currentWeapon === 8 && sweetBerries > 0) {
+                        if (playerShield < 5) playerShield = Math.min(5, playerShield + 5);
+                        activeEffects.extremeSpeed = 5.0;
+                        sweetBerries--;
+                    } else if (currentWeapon === 9 && honeyBottles > 0) {
+                        if (playerShield < 20) playerShield = Math.min(20, playerShield + 20);
+                        activeEffects.jumpBoost = 10.0;
+                        honeyBottles--;
+                    } else if (currentWeapon === 10 && carrots > 0) {
+                        if (playerShield < 5) playerShield = Math.min(5, playerShield + 5);
+                        activeEffects.speed = 2.0;
+                        carrots--;
+                    } else if (currentWeapon === 11 && potatoes > 0) {
+                        if (playerShield < 15) playerShield = Math.min(15, playerShield + 15);
+                        activeEffects.resistance = 5.0;
+                        activeEffects.resistanceAmt = 0.20;
+                        potatoes--;
+                    } else if (currentWeapon === 12 && stews > 0) {
+                        if (playerShield < 10) playerShield = Math.min(10, playerShield + 10);
+                        activeEffects.regen = 5.0;
+                        activeEffects.jumpBoost = 5.0;
+                        stews--;
+                    } else if (currentWeapon === 13 && beefs > 0) {
+                        if (playerShield < 20) playerShield = Math.min(20, playerShield + 20);
+                        activeEffects.strength = 5.0;
+                        beefs--;
+                    } else if (currentWeapon === 14 && gcarrots > 0) {
+                        if (playerShield < 30) playerShield = Math.min(30, playerShield + 30);
+                        activeEffects.speed = 10.0;
+                        activeEffects.regen = 10.0;
+                        gcarrots--;
+                    }
+                    updateFoodUI(); 
+                    updatePlayerHealthUI(); 
+                    spawnHealParticles(camera.position);
+                }
+            }
+
+            if (currentWeapon === 2 && time - lastSpearAttackTime > 400) { 
+                raycaster.setFromCamera(new THREE.Vector2(0,0), camera); 
+                const intersects = raycaster.intersectObjects(enemies.map(function(e){return e.mesh;}));
+                if (intersects.length > 0 && intersects[0].distance < (PLAYER_REACH * configPlayerReachMult) + 2.0) { 
+                    const hitEnemy = enemies.find(function(e) { return e.mesh === intersects[0].object || e.mesh.children.includes(intersects[0].object) || e.mesh === intersects[0].object.parent; });
+                    if (hitEnemy) { 
+                        lastSpearAttackTime = time; 
+                        damageEnemy(hitEnemy, false, false, false, false, true); 
+                        spearMesh.position.z = -1.3; 
+                        setTimeout(function() { if(spearMesh) spearMesh.position.z = -0.8; }, 150); 
+                    }
+                }
+            }
+
+            const playerInWeb = getWebPenalty(camera.position, true, 0.5, 1.6);
+            let speedBonus = 1 + (stats.speed * 0.15); 
+            if (activeEffects.speed > 0) speedBonus *= 1.20;
+            if (activeEffects.extremeSpeed > 0) speedBonus *= 2.0;
+            const elytraSpeedBonus = 1 + (stats.elytraSpeed * 0.25);
+
+            if (elytraActive) {
+                if (playerInWeb) { 
+                    elytraActive = false; 
+                    document.getElementById('slot-elytra').classList.remove('active'); 
+                } else {
+                    velocity.x -= velocity.x * 5 * delta; 
+                    velocity.y -= velocity.y * 5 * delta; 
+                    velocity.z -= velocity.z * 5 * delta;
+                    velocity.y -= (GRAVITY * configGravityMult * 0.5) * delta; 
+                    
+                    let flyBase = (moveBoost ? 70 : (moveBrake ? 15 : 35)) * elytraSpeedBonus; 
+                    if(isEating) flyBase *= 0.3;
+                    let upBase = moveBoost ? 70 : (moveBrake ? 20 : 45); 
+                    if(isEating) upBase *= 0.3;
+                    
+                    if (moveUp) velocity.y += upBase * delta; 
+
+                    if (moveForward || moveBackward || moveLeft || moveRight) {
+                        let input = new THREE.Vector3(); 
+                        let front = new THREE.Vector3(); 
+                        camera.getWorldDirection(front); 
+                        let right = new THREE.Vector3(); 
+                        right.crossVectors(front, camera.up).normalize();
+                        if (moveForward) input.add(front); 
+                        if (moveBackward) input.sub(front); 
+                        if (moveRight) input.add(right); 
+                        if (moveLeft) input.sub(right); 
+                        input.normalize();
+                        
+                        const flySpeed = PLAYER_SPEED * configPlayerSpeedMult * speedBonus * flyBase * delta; 
+                        velocity.x += input.x * flySpeed; 
+                        velocity.y += input.y * flySpeed; 
+                        velocity.z += input.z * flySpeed;
+                    }
+                }
+            } else {
+                velocity.x -= velocity.x * 10 * delta; 
+                velocity.z -= velocity.z * 10 * delta;
+                velocity.y -= (playerInWeb ? (GRAVITY * configGravityMult) * 0.25 : (GRAVITY * configGravityMult)) * delta;
+
+                if (moveForward || moveBackward || moveLeft || moveRight) {
+                    let input = new THREE.Vector3(); 
+                    let front = new THREE.Vector3(); 
+                    camera.getWorldDirection(front); 
+                    front.y = 0; 
+                    front.normalize();
+                    let right = new THREE.Vector3(); 
+                    right.crossVectors(front, camera.up).normalize();
+                    
+                    if (moveForward) input.add(front); 
+                    if (moveBackward) input.sub(front); 
+                    if (moveRight) input.add(right); 
+                    if (moveLeft) input.sub(right); 
+                    input.normalize();
+                    
+                    let speed = PLAYER_SPEED * configPlayerSpeedMult * speedBonus * 50 * delta * (playerInWeb ? 0.25 : 1.0);
+                    if (isEating) speed *= 0.3;
+                    if (moveBoost && !isEating && canJump) { speed *= 1.4; }
+                    velocity.x += input.x * speed; 
+                    velocity.z += input.z * speed;
+                }
+            }
+
+            const dx = velocity.x * delta; 
+            const dz = velocity.z * delta;
+            
+            if(!checkCol(new THREE.Vector3(camera.position.x + dx, camera.position.y, camera.position.z))) {
+                camera.position.x += dx;
+            }
+            if(!checkCol(new THREE.Vector3(camera.position.x, camera.position.y, camera.position.z + dz))) {
+                camera.position.z += dz;
+            }
+            camera.position.y += velocity.y * delta;
+            
+            if (camera.position.y > 200) { 
+                camera.position.y = 200; 
+                velocity.y = Math.min(velocity.y, 0); 
+            }
+
+            const gy = getGroundY(camera.position);
+            if (camera.position.y > gy + 1.65) canJump = false; 
+            if (canJump) { 
+                peakY = camera.position.y; 
+                fallDistanceForMace = 0; 
+            } else { 
+                peakY = Math.max(peakY, camera.position.y); 
+                fallDistanceForMace = Math.max(0, peakY - camera.position.y); 
+            }
+            if (camera.position.y < gy + 1.6) { 
+                velocity.y = 0; 
+                camera.position.y = gy + 1.6; 
+                canJump = true; 
+            }
+
+            if (camera.position.y < -10) {
+                if (activeEffects.voidImmune > 0) { 
+                    velocity.y = 40; 
+                    spawnCritParticles(camera.position); 
+                } else {
+                    let healthBonusVal = stats.health > 0 ? UPGRADES.health.values[stats.health - 1] : 0;
+                    let maxH = (baseMaxHearts + healthBonusVal) * HP_SCALE; 
+                    damagePlayer(maxH * 10); 
+                    camera.position.set(0, 100, 0); 
+                    velocity.set(0, 0, 0);
+                }
+            }
+
+            if (time - lastRegenTime > 1000) {
+                let healthBonusVal = stats.health > 0 ? UPGRADES.health.values[stats.health - 1] : 0;
+                const maxH = (baseMaxHearts + healthBonusVal) * HP_SCALE;
+                let healAmount = 4; // Base regen is +4 HP (+2 Hearts)
+
+                if (activeEffects.regen > 0) {
+                    healAmount += 4; // Extra regen doubles the baseline
+                    spawnHealParticles(camera.position);
+                }
+                if (playerHealth < maxH && playerHealth > 0) {
+                    playerHealth = Math.min(maxH, playerHealth + healAmount);
+                    updatePlayerHealthUI();
+                }
+                lastRegenTime = time;
+            }
+
+            for(let e of enemies) {
+                const isGhost = e.type === 'ghost';
+                
+                if (e.type === 'perfect') e.mesh.material.color.setHSL((time * 0.001) % 1, 1, 0.5);
+                if (e.hasRanged && time - e.lastShot > e.rangedCd && activeEffects.invis <= 0) { 
+                    shootHomingProjectile(e); 
+                    e.lastShot = time; 
+                }
+
+                if (e.frostTimer > 0) { 
+                    e.frostTimer -= delta; 
+                    if(Math.random() < 0.05) spawnCritParticles(e.mesh.position); 
+                }
+                
+                const enemyInWeb = !isGhost && getWebPenalty(e.mesh.position, false, e.width / 2, e.height);
+                
+                if (!isGhost) {
+                    e.velocity.y -= (enemyInWeb ? (GRAVITY * configGravityMult) * 0.25 : (GRAVITY * configGravityMult)) * delta;
+                }
+                e.velocity.x *= 0.9; 
+                e.velocity.z *= 0.9;
+                
+                const dist = e.mesh.position.distanceTo(camera.position);
+                let currentSpeed = enemyInWeb ? e.speed * 0.25 : e.speed; 
+                let frostVal = stats.frost > 0 ? [0.3, 0.5, 0.7, 0.85, 0.90][stats.frost - 1] : 0;
+                if (e.frostTimer > 0) currentSpeed *= (1.0 - frostVal);
+                
+                if (time < e.aiStrafeTimer && !isGhost) { 
+                    e.velocity.add(new THREE.Vector3(e.aiStrafeDir * 8, 0, 0).applyQuaternion(e.mesh.quaternion).multiplyScalar(delta)); 
+                    currentSpeed = 0; 
+                }
+                
+                if (activeEffects.invis > 0) {
+                    e.velocity.x *= 0.5; 
+                    e.velocity.z *= 0.5;
+                    if (isGhost) e.velocity.y *= 0.5;
+                } else {
+                    e.mesh.lookAt(camera.position.x, isGhost ? camera.position.y : e.mesh.position.y, camera.position.z);
+                    if (dist > 1.5 && currentSpeed > 0) {
+                        if (isGhost) {
+                            const toPlayer = camera.position.clone().sub(e.mesh.position).normalize();
+                            e.velocity.copy(toPlayer.multiplyScalar(currentSpeed));
+                        } else {
+                            e.mesh.translateZ(currentSpeed * delta);
+                        }
+                    }
+                }
+                
+                const eGround = isGhost ? -9999 : getGroundY(e.mesh.position); 
+                e.mesh.position.add(e.velocity.clone().multiplyScalar(delta));
+                
+                if (!isGhost && e.mesh.position.y < eGround + (e.height / 2)) { 
+                    e.velocity.y = 0; 
+                    e.mesh.position.y = eGround + (e.height / 2); 
+                } 
+                else if (!isGhost && !enemyInWeb && dist < 5 && camera.position.y > e.mesh.position.y + 1.5 && e.velocity.y === 0 && activeEffects.invis <= 0) {
+                    e.velocity.y = 12;
+                }
+
+                const eRad = e.width / 2; 
+                let inHorzE = true, inVertE = true;
+                inHorzE = Math.abs(e.mesh.position.x) <= 150 - eRad && Math.abs(e.mesh.position.z) <= 150 - eRad; 
+                inVertE = inHorzE;
+                
+                if (!isGhost && !inHorzE && !inVertE) { 
+                    e.mesh.position.x -= e.velocity.x * delta; 
+                    e.mesh.position.z -= e.velocity.z * delta; 
+                    e.velocity.x *= -0.5; 
+                    e.velocity.z *= -0.5; 
+                }
+                
+                if (e.mesh.position.y < -10) { 
+                    e.health = 0; checkEnemyDeath(e); 
+                }
+
+                if (activeEffects.invis <= 0 && dist < ENEMY_ATTACK_RANGE + (e.width / 2) && time - e.lastAttackTime > (isGhost ? 500 : 1500)) { 
+                     if (Math.random() < 0.1) {
+                         e.lastAttackTime = time; 
+                         damagePlayer(e.damage); 
+                         const impulse = camera.position.clone().sub(e.mesh.position).normalize().multiplyScalar(8 / 1.5);
+                         velocity.x += impulse.x; 
+                         velocity.z += impulse.z; 
+                         velocity.y += Math.abs(impulse.y) + 0.5; 
+                         
+                         if (!isGhost) {
+                             e.aiStrafeDir = Math.random() > 0.5 ? 1 : -1; 
+                             e.aiStrafeTimer = time + 500;
+                         }
+                     }
+                }
+            }
+
+            for (let i = 0; i < enemies.length; i++) {
+                for (let j = i + 1; j < enemies.length; j++) {
+                    let e1 = enemies[i]; 
+                    let e2 = enemies[j];
+                    if (e1.type === 'ghost' || e2.type === 'ghost') continue;
+                    let dx = e1.mesh.position.x - e2.mesh.position.x; 
+                    let dz = e1.mesh.position.z - e2.mesh.position.z;
+                    let distSq = dx * dx + dz * dz; 
+                    const minSpace = e1.width; 
+                    if (distSq < minSpace * minSpace && distSq > 0.001) {
+                        let pushForce = (minSpace - Math.sqrt(distSq)) * 0.5; 
+                        let pushX = (dx / Math.sqrt(distSq)) * pushForce; 
+                        let pushZ = (dz / Math.sqrt(distSq)) * pushForce;
+                        e1.mesh.position.x += pushX; 
+                        e1.mesh.position.z += pushZ; 
+                        e2.mesh.position.x -= pushX; 
+                        e2.mesh.position.z -= pushZ;
+                    }
+                }
+            }
+        }
+        renderer.render(scene, camera);
+    }
+</script>
+</body>
+</html>

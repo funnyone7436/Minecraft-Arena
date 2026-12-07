@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Minecraft Arena: Ultimate Edition</title>
     <style>
-        body { margin: 0; overflow: hidden; font-family: 'Courier New', Courier, monospace; user-select: none; background: #000; }
+        html, body { margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden; font-family: 'Courier New', Courier, monospace; user-select: none; background: #000; touch-action: none; -webkit-tap-highlight-color: transparent; }
         
         #crosshair {
             position: absolute; top: 50%; left: 50%; width: 20px; height: 20px;
@@ -155,6 +155,134 @@
             100% { transform: scale(1); }
         }
         .pop-anim { animation: pop 0.2s ease-out; }
+
+        /* --- MOBILE & TOUCH ADAPTIVE CONTROLS --- */
+        .map-selector-row {
+            display: flex; justify-content: center; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;
+        }
+        .map-selector-row .map-btn { width: 23%; min-width: 120px; }
+
+        #mobile-controls {
+            display: none;
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 8;
+        }
+        #mobile-controls.active { display: block; }
+
+        #mobile-joystick-zone {
+            position: fixed;
+            left: calc(16px + env(safe-area-inset-left));
+            bottom: calc(120px + env(safe-area-inset-bottom));
+            width: 112px;
+            height: 112px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.12);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            pointer-events: auto;
+            touch-action: none;
+        }
+        #mobile-joystick-knob {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 46px;
+            height: 46px;
+            margin-left: -23px;
+            margin-top: -23px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.75);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+
+        #mobile-action-pad {
+            position: fixed;
+            right: calc(14px + env(safe-area-inset-right));
+            bottom: calc(120px + env(safe-area-inset-bottom));
+            display: grid;
+            grid-template-columns: repeat(2, 56px);
+            gap: 10px;
+            pointer-events: auto;
+        }
+        .mobile-act-btn {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.65);
+            background: rgba(0,0,0,0.55);
+            color: #fff;
+            font-family: inherit;
+            font-size: 11px;
+            font-weight: bold;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            touch-action: none;
+            user-select: none;
+        }
+        .mobile-act-btn:active { background: rgba(255,255,255,0.3); transform: scale(0.95); }
+
+        @media (max-width: 767px), (pointer: coarse) {
+            #top-hud {
+                flex-wrap: wrap;
+                gap: 4px 10px;
+                padding: calc(6px + env(safe-area-inset-top)) 10px 0 10px;
+                font-size: 12px;
+                align-items: center;
+            }
+            #pause-btn {
+                font-size: 12px !important;
+                padding: 4px 8px !important;
+                min-height: 32px;
+            }
+            #ui-layer {
+                left: 10px;
+                right: 10px;
+                bottom: calc(8px + env(safe-area-inset-bottom));
+                width: calc(100vw - 20px);
+            }
+            #shield-bar-container, #health-bar-container {
+                width: min(220px, 60vw);
+            }
+            #hotbar {
+                transform: none;
+                max-width: 100%;
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            .slot {
+                flex: 0 0 auto;
+                width: 38px;
+                height: 38px;
+                cursor: pointer;
+            }
+            #potion-inventory {
+                pointer-events: auto;
+                top: 42%;
+            }
+            .potion-slot {
+                min-width: 48px;
+                padding: 4px 6px;
+                cursor: pointer;
+            }
+            #wave-announce { font-size: clamp(24px, 7vw, 48px); text-align: center; width: 90vw; }
+            #combo-text { font-size: clamp(20px, 5vw, 40px); right: 6%; }
+            .menu-box {
+                padding: 12px;
+                width: 95%;
+                max-height: 92dvh;
+            }
+            .map-selector-row .map-btn { width: 47%; min-width: 0; font-size: 12px; padding: 8px 6px; }
+            #custom-config-grid { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+            .upgrade-card { width: calc(50% - 10px); min-width: 120px; }
+        }
+        @media (max-width: 440px) {
+            #custom-config-grid { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 <body>
@@ -175,6 +303,16 @@
 
 <div id="eat-progress-container">
     <div id="eat-progress-fill"></div>
+</div>
+
+<div id="mobile-controls">
+    <div id="mobile-joystick-zone"><div id="mobile-joystick-knob"></div></div>
+    <div id="mobile-action-pad">
+        <button type="button" class="mobile-act-btn" id="mob-btn-jump">⬆️<span>JUMP</span></button>
+        <button type="button" class="mobile-act-btn" id="mob-btn-elytra">🪽<span>FLY</span></button>
+        <button type="button" class="mobile-act-btn" id="mob-btn-web">🕸️<span>WEB</span></button>
+        <button type="button" class="mobile-act-btn" id="mob-btn-attack">⚔️<span>ACT</span></button>
+    </div>
 </div>
 
 <div id="top-hud">
@@ -237,11 +375,11 @@
         </p>
 
         <h2 style="margin-top: 10px; color: #ffff55; font-size: 14px;">Select Map</h2>
-        <div style="display: flex; justify-content: center; gap: 10px; margin-bottom: 15px;">
-            <button class="btn map-btn active" id="btn-map-sky" onclick="selectMap('sky')" style="width: 23%;">Sky Islands</button>
-            <button class="btn map-btn" id="btn-map-magma" onclick="selectMap('magma')" style="width: 23%;">Ruin Castle</button>
-            <button class="btn map-btn" id="btn-map-crystal" onclick="selectMap('crystal')" style="width: 23%;">Crystal Labyrinth</button>
-            <button class="btn map-btn" id="btn-map-void" onclick="selectMap('void')" style="width: 23%;">Void Spire</button>
+        <div class="map-selector-row">
+            <button class="btn map-btn active" id="btn-map-sky" onclick="selectMap('sky')">Sky Islands</button>
+            <button class="btn map-btn" id="btn-map-magma" onclick="selectMap('magma')">Ruin Castle</button>
+            <button class="btn map-btn" id="btn-map-crystal" onclick="selectMap('crystal')">Crystal Labyrinth</button>
+            <button class="btn map-btn" id="btn-map-void" onclick="selectMap('void')">Void Spire</button>
         </div>
         
         <h2 style="font-size: 14px;">Custom Game Settings</h2>
@@ -752,6 +890,40 @@
         animate();
     };
 
+    const isTouchDevice = ('ontouchstart' in window || navigator.maxTouchPoints > 0) && window.matchMedia('(pointer: coarse)').matches;
+
+    function enterGameControls() {
+        if (isTouchDevice) {
+            controlsEnabled = true;
+            document.getElementById('blocker').style.display = 'none';
+            document.getElementById('pause-menu').style.display = 'none';
+            document.getElementById('start-menu').style.display = 'none';
+            document.getElementById('shop-menu').style.display = 'none';
+            document.getElementById('mobile-controls').classList.add('active');
+        } else {
+            enterGameControls();
+        }
+    }
+
+    function exitGameControls() {
+        if (isTouchDevice) {
+            controlsEnabled = false;
+            moveForward = moveBackward = moveLeft = moveRight = moveUp = moveBoost = false;
+            isEating = false;
+            document.getElementById('eat-progress-container').style.display = 'none';
+            document.getElementById('mobile-controls').classList.remove('active');
+            if (isGameActive &&
+                document.getElementById('shop-menu').style.display !== 'block' &&
+                document.getElementById('game-over-menu').style.display !== 'block' &&
+                document.getElementById('start-menu').style.display !== 'block') {
+                document.getElementById('blocker').style.display = 'flex';
+                document.getElementById('pause-menu').style.display = 'block';
+            }
+        } else if (controlsEnabled) {
+            if (!isTouchDevice) document.exitPointerLock(); else { controlsEnabled = false; document.getElementById('mobile-controls').classList.remove('active'); }
+        }
+    }
+
     function attachUIEvents() {
         document.getElementById('start-game-btn').addEventListener('click', function() {
             applyCustomConfig(true); 
@@ -761,14 +933,14 @@
             velocity.set(0, 0, 0);
             isGameActive = true; 
             nextWave(); 
-            document.body.requestPointerLock();
+            enterGameControls();
         });
 
         document.getElementById('resume-settings-btn').addEventListener('click', function() {
             document.getElementById('start-menu').style.display = 'none'; 
             document.getElementById('blocker').style.display = 'none';
             applyCustomConfig(false); 
-            document.body.requestPointerLock();
+            enterGameControls();
         });
 
         document.getElementById('fullscreen-btn').addEventListener('click', function() {
@@ -780,7 +952,7 @@
         });
         
         document.getElementById('pause-btn').addEventListener('click', function() {
-            if(controlsEnabled) { document.exitPointerLock(); }
+            exitGameControls();
         });
 
         document.getElementById('next-wave-btn').addEventListener('click', function() {
@@ -790,7 +962,7 @@
         document.getElementById('resume-shop-btn').addEventListener('click', function() {
             document.getElementById('shop-menu').style.display = 'none'; 
             document.getElementById('blocker').style.display = 'none';
-            document.body.requestPointerLock();
+            enterGameControls();
         });
         
         document.getElementById('restart-btn').addEventListener('click', function() {
@@ -802,8 +974,148 @@
         });
         
         document.getElementById('resume-pause-btn').addEventListener('click', function() {
-            document.body.requestPointerLock();
+            enterGameControls();
         });
+
+        // Tappable hotbar slots & potion slots for mobile
+        const hotbarSlotIds = [
+            'slot-sword','slot-mace','slot-spear',
+            'slot-bread','slot-gapple','slot-egapple','slot-corn','slot-plum',
+            'slot-berries','slot-honey','slot-carrot','slot-potato','slot-stew',
+            'slot-beef','slot-gcarrot'
+        ];
+        hotbarSlotIds.forEach(function(id, idx) {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('click', function() { if (isGameActive) switchWeapon(idx); });
+        });
+        const elytraEl = document.getElementById('slot-elytra');
+        if (elytraEl) elytraEl.addEventListener('click', function() { if (isGameActive) toggleElytra(); });
+
+        const potionMap = {
+            'inv-speed': 'speed',
+            'inv-strength': 'strength',
+            'inv-void': 'voidImmune',
+            'inv-invis': 'invis',
+            'inv-regen': 'regen'
+        };
+        Object.keys(potionMap).forEach(function(id) {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('click', function() { if (isGameActive) usePotion(potionMap[id]); });
+        });
+
+        // Mobile Virtual Joystick
+        const joyZone = document.getElementById('mobile-joystick-zone');
+        const joyKnob = document.getElementById('mobile-joystick-knob');
+        let joyTouchId = null;
+        if (joyZone && joyKnob) {
+            const resetJoy = function() {
+                joyTouchId = null;
+                joyKnob.style.transform = 'translate(0px, 0px)';
+                moveForward = moveBackward = moveLeft = moveRight = false;
+            };
+            joyZone.addEventListener('touchstart', function(e) {
+                e.preventDefault();
+                if (joyTouchId === null && e.changedTouches.length > 0) {
+                    joyTouchId = e.changedTouches[0].identifier;
+                }
+            }, { passive: false });
+            joyZone.addEventListener('touchmove', function(e) {
+                e.preventDefault();
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const t = e.changedTouches[i];
+                    if (t.identifier === joyTouchId) {
+                        const rect = joyZone.getBoundingClientRect();
+                        const cx = rect.left + rect.width / 2;
+                        const cy = rect.top + rect.height / 2;
+                        let dx = t.clientX - cx;
+                        let dy = t.clientY - cy;
+                        const maxR = rect.width * 0.4;
+                        const dist = Math.hypot(dx, dy);
+                        if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+                        joyKnob.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+                        moveForward = dy < -12;
+                        moveBackward = dy > 12;
+                        moveLeft = dx < -12;
+                        moveRight = dx > 12;
+                    }
+                }
+            }, { passive: false });
+            joyZone.addEventListener('touchend', resetJoy);
+            joyZone.addEventListener('touchcancel', resetJoy);
+        }
+
+        // Mobile Action Buttons
+        const btnJump = document.getElementById('mob-btn-jump');
+        if (btnJump) {
+            btnJump.addEventListener('touchstart', function(e) {
+                e.preventDefault();
+                moveUp = true;
+                const playerInWeb = getWebPenalty(camera.position, true, 0.5, 1.6);
+                if (canJump && !elytraActive && !playerInWeb) {
+                    const jumpBonus = 1 + (stats.jump * 0.2) + (activeEffects.jumpBoost > 0 ? 1.5 : 0);
+                    velocity.y += (JUMP_FORCE * jumpBonus); canJump = false;
+                } else if (playerInWeb) { velocity.y = 2.0; }
+            }, { passive: false });
+            btnJump.addEventListener('touchend', function() { moveUp = false; });
+        }
+        const btnElytra = document.getElementById('mob-btn-elytra');
+        if (btnElytra) btnElytra.addEventListener('touchstart', function(e) { e.preventDefault(); toggleElytra(); }, { passive: false });
+        const btnWeb = document.getElementById('mob-btn-web');
+        if (btnWeb) btnWeb.addEventListener('touchstart', function(e) { e.preventDefault(); placeBlock(); }, { passive: false });
+        const btnAtk = document.getElementById('mob-btn-attack');
+        if (btnAtk) {
+            btnAtk.addEventListener('touchstart', function(e) {
+                e.preventDefault();
+                if (!controlsEnabled || !isGameActive) return;
+                const foodCounts = [0, 0, 0, bread, goldenApples, enchantedApples, corn, plum, sweetBerries, honeyBottles, carrots, potatoes, stews, beefs, gcarrots];
+                if (currentWeapon >= 3 && foodCounts[currentWeapon] > 0 && !isEating) {
+                    isEating = true; eatProgress = 0;
+                    document.getElementById('eat-progress-container').style.display = 'block';
+                } else if (currentWeapon <= 2) {
+                    performAction();
+                }
+            }, { passive: false });
+            btnAtk.addEventListener('touchend', function() {
+                if (isEating) { isEating = false; document.getElementById('eat-progress-container').style.display = 'none'; }
+            });
+        }
+
+        // Touch-drag camera look on background
+        let lookTouchId = null, lastLookX = 0, lastLookY = 0;
+        document.addEventListener('touchstart', function(e) {
+            if (!isTouchDevice || !controlsEnabled || !isGameActive) return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                if (t.target && (t.target.closest('#mobile-joystick-zone') || t.target.closest('#mobile-action-pad') || t.target.closest('#hotbar') || t.target.closest('#potion-inventory') || t.target.closest('#top-hud'))) continue;
+                if (lookTouchId === null) {
+                    lookTouchId = t.identifier;
+                    lastLookX = t.clientX;
+                    lastLookY = t.clientY;
+                }
+            }
+        }, { passive: true });
+        document.addEventListener('touchmove', function(e) {
+            if (!isTouchDevice || !controlsEnabled || !isGameActive || lookTouchId === null) return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                if (t.identifier === lookTouchId) {
+                    const dx = t.clientX - lastLookX;
+                    const dy = t.clientY - lastLookY;
+                    lastLookX = t.clientX;
+                    lastLookY = t.clientY;
+                    camera.rotation.y -= dx * 0.004;
+                    camera.rotation.x -= dy * 0.004;
+                    camera.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, camera.rotation.x));
+                }
+            }
+        }, { passive: true });
+        const endLook = function(e) {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === lookTouchId) lookTouchId = null;
+            }
+        };
+        document.addEventListener('touchend', endLook);
+        document.addEventListener('touchcancel', endLook);
     }
 
     function init() {
@@ -1344,7 +1656,7 @@
     }
 
     function openMidGameShop() {
-        document.exitPointerLock(); 
+        if (!isTouchDevice) document.exitPointerLock(); else { controlsEnabled = false; document.getElementById('mobile-controls').classList.remove('active'); } 
         document.getElementById('blocker').style.display = 'flex';
         document.getElementById('shop-menu').style.display = 'block'; 
         document.getElementById('next-wave-btn').style.display = 'none';
@@ -1404,7 +1716,7 @@
         isGameActive = true; 
         buildMap(); 
         nextWave(); 
-        document.body.requestPointerLock();
+        enterGameControls();
     }
 
     function switchWeapon(index) {
@@ -1490,7 +1802,7 @@
         
         for(let i=0; i<count; i++) spawnEnemy(); 
         updateHUD(); 
-        document.body.requestPointerLock();
+        enterGameControls();
     }
 
     function getRandomSpawnPos() {
@@ -1802,7 +2114,7 @@
     }
 
     function showShop() {
-        document.exitPointerLock(); 
+        if (!isTouchDevice) document.exitPointerLock(); else { controlsEnabled = false; document.getElementById('mobile-controls').classList.remove('active'); } 
         document.getElementById('blocker').style.display = 'flex'; 
         document.getElementById('shop-menu').style.display = 'block'; 
         document.getElementById('next-wave-btn').style.display = 'block'; 
@@ -2182,7 +2494,7 @@
                 showTotemPop();
             } else {
                 isGameActive = false; 
-                document.exitPointerLock(); 
+                if (!isTouchDevice) document.exitPointerLock(); else { controlsEnabled = false; document.getElementById('mobile-controls').classList.remove('active'); } 
                 document.getElementById('blocker').style.display = 'flex';
                 document.getElementById('game-over-menu').style.display = 'block'; 
                 document.getElementById('final-score').innerText = "You reached Wave " + wave;
